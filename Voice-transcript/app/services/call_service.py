@@ -395,6 +395,8 @@ class CallService:
                         analysis.sentiment           = insights.get("sentiment")
                         analysis.key_points          = insights.get("key_points")
                         analysis.next_action         = insights.get("next_action")
+                        analysis.input_tokens        = insights.get("input_tokens")
+                        analysis.output_tokens       = insights.get("output_tokens")
 
                     analysis.updated_at = datetime.utcnow()
                     await db.commit()

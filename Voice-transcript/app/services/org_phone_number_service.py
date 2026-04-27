@@ -115,6 +115,7 @@ class OrgPhoneNumberService:
         org_id: UUID,
         label: Optional[str] = None,
         is_active: Optional[bool] = None,
+        monthly_cost_agorot: Optional[float] = None,
     ) -> OrgPhoneNumber:
         result = await db.execute(
             select(OrgPhoneNumber).where(
@@ -130,6 +131,8 @@ class OrgPhoneNumberService:
             phone.label = label
         if is_active is not None:
             phone.is_active = is_active
+        if monthly_cost_agorot is not None:
+            phone.monthly_cost_agorot = monthly_cost_agorot
 
         await db.commit()
         await db.refresh(phone)

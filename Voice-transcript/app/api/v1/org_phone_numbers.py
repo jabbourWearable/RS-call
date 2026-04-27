@@ -33,6 +33,7 @@ class PhoneNumberCreateRequest(BaseModel):
 class PhoneNumberUpdateRequest(BaseModel):
     label: Optional[str] = None
     is_active: Optional[bool] = None
+    monthly_cost_agorot: Optional[float] = None
 
 
 class PhoneNumberResponse(BaseModel):
@@ -41,6 +42,7 @@ class PhoneNumberResponse(BaseModel):
     phone_number: str
     label: Optional[str]
     is_active: bool
+    monthly_cost_agorot: float = 0.0
     created_at: datetime
     warning: Optional[str] = None
     model_config = {"from_attributes": True}
@@ -127,6 +129,7 @@ async def update_phone_number(
         org_id=current_user.org_id,
         label=payload.label,
         is_active=payload.is_active,
+        monthly_cost_agorot=payload.monthly_cost_agorot,
     )
 
 

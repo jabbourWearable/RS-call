@@ -1,4 +1,4 @@
-import { Component, Inject, PLATFORM_ID, Renderer2, Signal } from '@angular/core';
+import { Component, computed, Inject, PLATFORM_ID, Renderer2, Signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { isPlatformBrowser, NgClass } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -26,6 +26,7 @@ export class HeaderComponent {
     currentLang: string = 'en';
 
     currentUser!: Signal<CurrentUser | null>;
+    isAdmin!: Signal<boolean>;
 
     get userInitials(): string {
         const user = this.currentUser();
@@ -54,6 +55,10 @@ export class HeaderComponent {
         private inboundNotifs: InboundNotificationsService
     ) {
         this.currentUser = this.authService.currentUser;
+        this.isAdmin = computed(() => {
+            const role = this.currentUser()?.role;
+            return role === 'admin' || role === 'owner';
+        });
         this.notifItems = this.inboundNotifs.items;
         this.notifUnread = this.inboundNotifs.unreadCount;
         this.translate.addLangs(['en', 'ar', 'he']);
