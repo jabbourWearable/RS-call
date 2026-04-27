@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { CampaignOption, LeadManagementItem, RollStats } from '../lead-management.models';
+import { OrgDatePipe } from '../../services/timezone/org-date.pipe';
 
 /** Status → badge colour map */
 const STATUS_BADGE: Record<string, string> = {
@@ -34,7 +35,7 @@ const STATUS_I18N: Record<string, string> = {
 @Component({
     selector: 'app-lead-list',
     standalone: true,
-    imports: [CommonModule, FormsModule, TranslateModule],
+    imports: [CommonModule, FormsModule, TranslateModule, OrgDatePipe],
     templateUrl: './lead-list.component.html',
     styleUrls: ['./lead-list.component.scss'],
 })
@@ -146,17 +147,6 @@ export class LeadListComponent implements OnChanges {
 
     getCallStatusI18n(status: string): string {
         return CALL_STATUS_I18N[status] ?? status;
-    }
-
-    formatDate(iso: string | null): string {
-        if (!iso) return '';
-        const d = new Date(iso);
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const yy = String(d.getFullYear()).slice(2);
-        const hh = String(d.getHours()).padStart(2, '0');
-        const min = String(d.getMinutes()).padStart(2, '0');
-        return `${dd}.${mm}.${yy}, ${hh}:${min}`;
     }
 
     trackByLead(_: number, lead: LeadManagementItem): string {

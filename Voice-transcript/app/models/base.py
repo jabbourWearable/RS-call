@@ -38,6 +38,8 @@ class Organization(SQLModel, table=True):
     # no Hebrew TTS voice, so we <Play> this instead of <Say>). NULL → the
     # webhook falls back to an English <Say>.
     greeting_audio_url: Optional[str] = Field(default=None)
+    timezone: str = Field(default="Asia/Jerusalem", max_length=64, nullable=False)
+    timezone_is_default: bool = Field(default=True, nullable=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     # Relationships

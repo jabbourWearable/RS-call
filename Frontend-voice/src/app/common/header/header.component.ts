@@ -1,6 +1,6 @@
 import { Component, Inject, PLATFORM_ID, Renderer2, Signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { DatePipe, isPlatformBrowser, NgClass } from '@angular/common';
+import { isPlatformBrowser, NgClass } from '@angular/common';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ToggleService } from './toggle.service';
 import { AuthService } from '../../services/auth/auth.service';
@@ -9,10 +9,11 @@ import {
     InboundNotificationItem,
     InboundNotificationsService,
 } from '../../services/notifications/inbound-notifications.service';
+import { OrgDatePipe } from '../../services/timezone/org-date.pipe';
 
 @Component({
     selector: 'app-header',
-    imports: [RouterLink, NgClass, TranslateModule, DatePipe],
+    imports: [RouterLink, NgClass, TranslateModule, OrgDatePipe],
     templateUrl: './header.component.html',
     styleUrl: './header.component.scss'
 })

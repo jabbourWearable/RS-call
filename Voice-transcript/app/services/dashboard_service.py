@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 from uuid import UUID
 
@@ -6,27 +6,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
 
-from app.models.base import Lead, Contact, Campaign, Call, User
+from app.models.base import Lead, Contact, Campaign, Call, Organization, User
+from app.services import timezone_service
 
 
 # ── Helpers ───────────────────────────────────────────────────────
 
-def _today_range_israel():
+def _today_range(org_tz: str) -> tuple[datetime, datetime]:
     """
-    Returns (start_of_day_utc, end_of_day_utc) for today in Israel time (Asia/Jerusalem).
-    All datetimes in the DB are stored as UTC-naive values, so we shift by the Israel
-    wall-clock offset before comparing.
+    Returns (start_of_day_utc, end_of_day_utc) for today in the org's timezone.
+    All datetimes in the DB are stored as UTC-naive values, so we shift by the
+    org wall-clock offset before comparing.
     """
-    israel_tz = ZoneInfo("Asia/Jerusalem")
-    now_israel = datetime.now(israel_tz)
-
-    # Start and end of today in Israel local time → convert to UTC naive for DB comparison
-    start_local = now_israel.replace(hour=0, minute=0, second=0, microsecond=0)
-    end_local   = now_israel.replace(hour=23, minute=59, second=59, microsecond=999999)
-
+    zone = timezone_service.safe_zone(org_tz)
+    now_local = datetime.now(zone)
+    start_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+    end_local = now_local.replace(hour=23, minute=59, second=59, microsecond=999999)
     start_utc = start_local.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
-    end_utc   = end_local.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
-
+    end_utc = end_local.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
     return start_utc, end_utc
 
 
@@ -35,10 +32,17 @@ def _today_range_israel():
 async def get_overview(db: AsyncSession, current_user: User) -> dict:
     """
     Returns all dashboard data scoped to the current user's organisation.
-    All time-sensitive queries use Israel time (Asia/Jerusalem / UTC+2 / UTC+3 DST).
+    All time-sensitive queries use the organisation's configured IANA timezone
+    (default Asia/Jerusalem; admin-configurable via General Settings).
     """
     org_id: UUID = current_user.org_id
-    today_start, today_end = _today_range_israel()
+
+    # Resolve the org timezone (FR-005, FR-007, FR-012).
+    org_tz_result = await db.execute(
+        select(Organization.timezone).where(Organization.org_id == org_id)
+    )
+    org_tz = org_tz_result.scalar() or "Asia/Jerusalem"
+    today_start, today_end = _today_range(org_tz)
 
     # ── 1. Total Leads ─────────────────────────────────────────────
     total_leads_result = await db.execute(

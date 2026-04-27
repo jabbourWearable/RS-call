@@ -8,9 +8,10 @@ import re
 
 from app.database import get_session
 from app.core.dependencies import get_current_user, require_admin
-from app.models.base import User
+from app.models.base import Organization, User
 from app.services.auth_service import AuthService
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
 
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -87,6 +88,7 @@ class UserResponse(BaseModel):
     is_active: bool
     last_login_at: Optional[datetime] = None
     created_at: datetime
+    org_timezone: str
     model_config = {"from_attributes": True}
 
 
@@ -141,6 +143,7 @@ class RegisterResponse(BaseModel):
     user_id: UUID
     org_id: UUID
     role: str
+    org_timezone: str
     model_config = {"from_attributes": True}
 
 
@@ -152,6 +155,7 @@ class RefreshResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    org_timezone: str
 
 
 
@@ -275,8 +279,25 @@ async def sign_out(
 
 
 @router.get("/me", response_model=UserResponse)
-async def me(current_user: User = Depends(get_current_user)):
-    return current_user
+async def me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_session),
+):
+    org_result = await db.execute(
+        select(Organization.timezone).where(Organization.org_id == current_user.org_id)
+    )
+    org_timezone = org_result.scalar() or "Asia/Jerusalem"
+    return UserResponse(
+        user_id=current_user.user_id,
+        org_id=current_user.org_id,
+        email=current_user.email,
+        full_name=current_user.full_name,
+        role=current_user.role,
+        is_active=current_user.is_active,
+        last_login_at=current_user.last_login_at,
+        created_at=current_user.created_at,
+        org_timezone=org_timezone,
+    )
 
 
 @router.get("/users", response_model=list[UserResponse])
@@ -285,4 +306,22 @@ async def get_org_users(
     current_user: User = Depends(get_current_user),
 ):
     """Return all users belonging to the current user's organization."""
-    return await service.get_org_users(db=db, org_id=current_user.org_id)
+    users = await service.get_org_users(db=db, org_id=current_user.org_id)
+    org_tz_result = await db.execute(
+        select(Organization.timezone).where(Organization.org_id == current_user.org_id)
+    )
+    org_timezone = org_tz_result.scalar() or "Asia/Jerusalem"
+    return [
+        UserResponse(
+            user_id=u.user_id,
+            org_id=u.org_id,
+            email=u.email,
+            full_name=u.full_name,
+            role=u.role,
+            is_active=u.is_active,
+            last_login_at=u.last_login_at,
+            created_at=u.created_at,
+            org_timezone=org_timezone,
+        )
+        for u in users
+    ]

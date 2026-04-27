@@ -124,9 +124,17 @@ export class AuthService {
             is_active: true,
             last_login_at: null,
             created_at: '',
+            org_timezone: res.org_timezone || 'Asia/Jerusalem',
         };
         this._currentUser.set(userSnapshot);
         localStorage.setItem(this.USER_KEY, JSON.stringify(userSnapshot));
+    }
+
+    /** Synchronous accessor used by OrgDatePipe and TimezoneService.
+     *  Falls back to UTC when no user is loaded so dates never render
+     *  with a misleading wall-clock label. */
+    getOrgTimezone(): string {
+        return this._currentUser()?.org_timezone ?? 'UTC';
     }
 
     private clearSession(): void {

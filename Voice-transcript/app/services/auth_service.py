@@ -237,6 +237,7 @@ class AuthService:
             "user_id": str(user.user_id),
             "org_id": str(org.org_id),
             "role": user.role,
+            "org_timezone": org.timezone,
         }
     # ── SIGN IN ───────────────────────────────────────────────────────────────
 
@@ -293,6 +294,14 @@ class AuthService:
         refresh_token = create_refresh_token(token_data)
 
         user.refresh_token_hash = hash_token(refresh_token)
+
+        # Resolve the user's org timezone so the frontend can render
+        # immediately on first paint (FR-012). One extra small SELECT.
+        org_result = await db.execute(
+            select(Organization.timezone).where(Organization.org_id == user.org_id)
+        )
+        org_timezone = org_result.scalar() or "Asia/Jerusalem"
+
         await db.commit()
 
         return {
@@ -300,6 +309,10 @@ class AuthService:
             "refresh_token": refresh_token,
             "token_type": "bearer",
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            "user_id": str(user.user_id),
+            "org_id": str(user.org_id),
+            "role": user.role,
+            "org_timezone": org_timezone,
         }
 
     # ── REFRESH TOKEN ─────────────────────────────────────────────────────────
@@ -341,12 +354,19 @@ class AuthService:
         new_refresh_token = create_refresh_token(token_data)
 
         user.refresh_token_hash = hash_token(new_refresh_token)
+
+        org_result = await db.execute(
+            select(Organization.timezone).where(Organization.org_id == user.org_id)
+        )
+        org_timezone = org_result.scalar() or "Asia/Jerusalem"
+
         await db.commit()
 
         return {
             "access_token": new_access_token,
             "refresh_token": new_refresh_token,
             "token_type": "bearer",
+            "org_timezone": org_timezone,
         }
 
     # ── GET ORG USERS ─────────────────────────────────────────────────────────
