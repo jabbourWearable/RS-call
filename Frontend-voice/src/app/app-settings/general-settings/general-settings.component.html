@@ -121,6 +121,84 @@
             }
         </div>
 
+        <!-- Timezone -->
+        <div class="sm:col-span-2">
+            <label class="mb-[10px] text-black dark:text-white font-medium block">
+                {{ 'APP_SETTINGS.TIMEZONE_LABEL' | translate }}
+                @if (settings.timezone_is_default && !isEditing) {
+                    <span class="ms-2 inline-flex items-center px-[8px] py-[2px] text-xs font-medium rounded-md bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                        {{ 'APP_SETTINGS.TIMEZONE_DEFAULT_BADGE' | translate }}
+                    </span>
+                }
+            </label>
+            @if (isEditing) {
+                <select
+                    [(ngModel)]="editTimezone"
+                    name="timezone"
+                    class="h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] px-[17px] block w-full outline-0 transition-all focus:border-primary-500"
+                >
+                    @for (zone of curatedZones; track zone) {
+                        <option [value]="zone">{{ formatZoneOption(zone) }}</option>
+                    }
+                    @if (editTimezone && !curatedZones.includes(editTimezone)) {
+                        <option [value]="editTimezone">{{ formatZoneOption(editTimezone) }}</option>
+                    }
+                </select>
+                <button
+                    type="button"
+                    (click)="toggleAllZones()"
+                    class="mt-[8px] text-xs font-medium text-primary-500 hover:text-primary-600 transition-colors"
+                >
+                    @if (showAllZones) {
+                        {{ 'APP_SETTINGS.TIMEZONE_HIDE_SEARCH' | translate }}
+                    } @else {
+                        {{ 'APP_SETTINGS.TIMEZONE_SEARCH_ALL' | translate }}
+                    }
+                </button>
+                @if (showAllZones) {
+                    <div class="mt-[10px] border border-gray-200 dark:border-[#172036] rounded-md p-[10px] bg-gray-50 dark:bg-[#0d1628]">
+                        <input
+                            type="text"
+                            [(ngModel)]="timezoneSearch"
+                            (input)="onTimezoneSearch()"
+                            name="timezoneSearch"
+                            [placeholder]="'APP_SETTINGS.TIMEZONE_SEARCH_PLACEHOLDER' | translate"
+                            class="h-[40px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] px-[12px] w-full outline-0 text-sm"
+                        />
+                        @if (searchResults.length) {
+                            <ul class="mt-[8px] max-h-[200px] overflow-y-auto text-sm">
+                                @for (zone of searchResults; track zone) {
+                                    <li>
+                                        <button
+                                            type="button"
+                                            (click)="pickFromSearch(zone)"
+                                            class="block w-full text-start px-[8px] py-[4px] rounded hover:bg-primary-50 dark:hover:bg-primary-900/30 text-gray-700 dark:text-gray-200"
+                                        >
+                                            {{ formatZoneOption(zone) }}
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        } @else if (timezoneSearch) {
+                            <p class="mt-[8px] text-xs text-gray-400">
+                                {{ 'APP_SETTINGS.TIMEZONE_SEARCH_EMPTY' | translate }}
+                            </p>
+                        }
+                    </div>
+                }
+            } @else {
+                <input
+                    type="text"
+                    [value]="formatZoneOption(settings.timezone)"
+                    readonly
+                    class="h-[55px] rounded-md text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0d1628] px-[17px] block w-full outline-0 cursor-default"
+                />
+            }
+            <p class="mt-[6px] text-xs text-gray-400">
+                {{ 'APP_SETTINGS.TIMEZONE_HINT' | translate }}
+            </p>
+        </div>
+
         <!-- Plan (always locked) -->
         <div class="sm:col-span-2">
             <label class="mb-[10px] text-black dark:text-white font-medium block">

@@ -7,6 +7,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth/auth.service';
 import { OrgSettingsService } from '../../services/org-settings/org-settings.service';
 import { OrgSettings } from '../../services/org-settings/org-settings.models';
+import { TimezoneService } from '../../services/timezone/timezone.service';
 import { WhatsappLinkService } from '../../services/whatsapp/whatsapp-link.service';
 
 @Component({
@@ -21,6 +22,7 @@ export class GeneralSettingsComponent implements OnInit {
     private readonly authService = inject(AuthService);
     private readonly whatsapp = inject(WhatsappLinkService);
     private readonly translate = inject(TranslateService);
+    private readonly timezoneService = inject(TimezoneService);
 
     settings: OrgSettings | null = null;
     isLoading = false;
@@ -30,8 +32,17 @@ export class GeneralSettingsComponent implements OnInit {
     isEditing = false;
     editOrgName = '';
     editBusType = '';
+    editTimezone = '';
     validationError = '';
     isSaving = false;
+
+    /** Curated zones surfaced as the primary picker (FR-001a). */
+    readonly curatedZones = this.timezoneService.curatedZones;
+
+    /** Search-all-IANA-zones fallback state. */
+    showAllZones = false;
+    timezoneSearch = '';
+    searchResults: string[] = [];
 
     readonly isAdmin = computed(() => {
         const role = this.authService.currentUser()?.role;
@@ -61,13 +72,18 @@ export class GeneralSettingsComponent implements OnInit {
         if (!this.settings || !this.isAdmin()) return;
         this.editOrgName = this.settings.org_name;
         this.editBusType = this.settings.bus_type ?? '';
+        this.editTimezone = this.settings.timezone;
         this.validationError = '';
         this.isEditing = true;
+        this.showAllZones = false;
+        this.timezoneSearch = '';
+        this.searchResults = [];
     }
 
     cancelEdit(): void {
         this.isEditing = false;
         this.validationError = '';
+        this.showAllZones = false;
     }
 
     save(): void {
@@ -79,12 +95,24 @@ export class GeneralSettingsComponent implements OnInit {
             );
             return;
         }
+        if (!this.timezoneService.isValidZone(this.editTimezone)) {
+            this.validationError = this.translate.instant(
+                'APP_SETTINGS.TIMEZONE_INVALID'
+            );
+            return;
+        }
         this.validationError = '';
         this.isSaving = true;
+        const timezoneChanged = this.editTimezone !== this.settings.timezone
+            || this.settings.timezone_is_default;
         this.orgSettingsService
             .update({
                 org_name: orgName,
                 bus_type: this.editBusType.trim() || null,
+                // Always send the timezone field so the backend flips
+                // `timezone_is_default` off (US3-AC2) — even when the value
+                // equals the current default.
+                timezone: this.editTimezone,
             })
             .subscribe({
                 next: (updated) => {
@@ -94,12 +122,45 @@ export class GeneralSettingsComponent implements OnInit {
                     this.successMessage = this.translate.instant(
                         'APP_SETTINGS.SAVE_SUCCESS'
                     );
+                    if (timezoneChanged) {
+                        // Refresh the user-context payload so every app
+                        // surface picks up the new org timezone immediately.
+                        this.authService.fetchCurrentUser().subscribe({
+                            error: () => {
+                                // Non-fatal — user can reload manually.
+                            },
+                        });
+                    }
                 },
                 error: (err) => {
                     this.errorMessage = this.extractError(err);
                     this.isSaving = false;
                 },
             });
+    }
+
+    /** Format a zone for the dropdown — "Asia/Jerusalem (UTC+3)". */
+    formatZoneOption(zone: string): string {
+        return `${zone} (${this.timezoneService.offsetLabel(zone)})`;
+    }
+
+    toggleAllZones(): void {
+        this.showAllZones = !this.showAllZones;
+        if (this.showAllZones) {
+            this.searchResults = this.timezoneService.searchZones('');
+        }
+    }
+
+    onTimezoneSearch(): void {
+        this.searchResults = this.timezoneService
+            .searchZones(this.timezoneSearch)
+            .slice(0, 50);
+    }
+
+    pickFromSearch(zone: string): void {
+        this.editTimezone = zone;
+        this.showAllZones = false;
+        this.timezoneSearch = '';
     }
 
     requestUpgrade(): void {
@@ -124,12 +185,17 @@ export class GeneralSettingsComponent implements OnInit {
 
     private extractError(err: any): string {
         if (err?.error?.detail) {
-            if (Array.isArray(err.error.detail)) {
-                return err.error.detail
-                    .map((e: any) => e.msg ?? JSON.stringify(e))
-                    .join(', ');
+            const d = err.error.detail;
+            if (typeof d === 'object' && d !== null && d.detail === 'INVALID_TIMEZONE') {
+                return this.translate.instant('APP_SETTINGS.TIMEZONE_INVALID');
             }
-            return err.error.detail;
+            if (Array.isArray(d)) {
+                return d.map((e: any) => e.msg ?? JSON.stringify(e)).join(', ');
+            }
+            if (typeof d === 'string') {
+                return d;
+            }
+            return JSON.stringify(d);
         }
         return err?.message ?? 'An unexpected error occurred.';
     }

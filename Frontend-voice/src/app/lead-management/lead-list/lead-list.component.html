@@ -160,7 +160,7 @@
                             </div>
                             @if (lead.follow_up_date) {
                                 <div class="mt-[2px] text-[10px] text-red-400 dark:text-red-500">
-                                    {{ formatDate(lead.follow_up_date) }}
+                                    {{ lead.follow_up_date | orgDate:"datetime" }}
                                 </div>
                             }
                         </div>
@@ -202,7 +202,7 @@
                         </div>
                         @if (lead.last_call_at) {
                             <div class="mt-[2px] text-[10px] text-gray-400 dark:text-gray-500">
-                                {{ formatDate(lead.last_call_at) }}
+                                {{ lead.last_call_at | orgDate:"datetime" }}
                             </div>
                         }
                     </div>
@@ -252,7 +252,7 @@
                     >
                         <i [class]="'material-symbols-outlined !text-[16px] ' + (isOverdue(lead.follow_up_date) ? 'text-red-500' : 'text-orange-500')">schedule</i>
                         <div [class]="'text-xs font-semibold ' + (isOverdue(lead.follow_up_date) ? 'text-red-700 dark:text-red-300' : 'text-orange-700 dark:text-orange-300')">
-                            {{ formatDate(lead.follow_up_date) }}
+                            {{ lead.follow_up_date | orgDate:"datetime" }}
                         </div>
                     </div>
                 }
@@ -294,7 +294,7 @@
                         @if (lead.follow_up_date) {
                             <span class="text-xs text-red-500 flex items-center gap-[3px] whitespace-nowrap ltr:ml-[8px] rtl:mr-[8px]">
                                 <i class="material-symbols-outlined !text-[14px]">alarm</i>
-                                {{ formatDate(lead.follow_up_date) }}
+                                {{ lead.follow_up_date | orgDate:"datetime" }}
                             </span>
                         }
                     </div>

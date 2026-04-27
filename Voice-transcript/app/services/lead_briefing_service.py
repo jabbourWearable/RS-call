@@ -15,7 +15,6 @@ import logging
 from datetime import datetime
 from typing import Any, Optional, Tuple
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -24,11 +23,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.integrations.llm_client import LLMClient
-from app.models.base import Campaign, CampaignSettings, Lead, LeadBriefing, User
+from app.models.base import Campaign, CampaignSettings, Lead, LeadBriefing, Organization, User
+from app.services import timezone_service
 
 logger = logging.getLogger(__name__)
-
-ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
 
 DEFAULT_BRIEFING_PROMPT_VERSION = "default-v1"
 CAMPAIGN_CUSTOM_PROMPT_VERSION = "campaign-custom"
@@ -55,19 +53,16 @@ class BriefingGenerationError(Exception):
     maps this to HTTP 502 and does NOT persist a briefing row."""
 
 
-def _to_israel_iso(dt: Optional[datetime]) -> Optional[str]:
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        # Stored UTC-naive (datetime.utcnow) — attach UTC then convert.
-        from datetime import timezone
+def _build_input_payload(
+    lead: Lead,
+    campaign: Optional[Campaign],
+    org_tz: str,
+) -> str:
+    """Serialize the LLM input as a JSON block (Hebrew preserved).
 
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(ISRAEL_TZ).isoformat()
-
-
-def _build_input_payload(lead: Lead, campaign: Optional[Campaign]) -> str:
-    """Serialize the LLM input as a JSON block (Hebrew preserved)."""
+    All timestamps are formatted in the organisation's configured timezone so
+    the Hebrew briefing references times the agent will recognise (FR-005a).
+    """
     status_value: Optional[str] = None
     if isinstance(lead.status, dict):
         status_value = lead.status.get("current")
@@ -78,15 +73,19 @@ def _build_input_payload(lead: Lead, campaign: Optional[Campaign]) -> str:
             "phone_number": lead.phone_number,
             "email": lead.email,
             "status": status_value,
-            "follow_up_date": _to_israel_iso(lead.follow_up_date),
-            "created_at": _to_israel_iso(lead.created_at),
-            "last_call_at": _to_israel_iso(lead.last_call_at),
+            "follow_up_date": timezone_service.format_iso(lead.follow_up_date, org_tz),
+            "created_at": timezone_service.format_iso(lead.created_at, org_tz),
+            "last_call_at": timezone_service.format_iso(lead.last_call_at, org_tz),
             "tried_to_reach": lead.tried_to_reach,
             "sum_calls_performed": lead.sum_calls_performed,
             "extra_data": lead.extra_data,
         },
         "campaign": {
             "name": campaign.name if campaign is not None else None,
+        },
+        "timezone": {
+            "name": org_tz,
+            "offset_label": timezone_service.zone_offset_label(org_tz),
         },
     }
 
@@ -166,7 +165,15 @@ async def create_or_regenerate_briefing(
         effective_prompt = DEFAULT_BRIEFING_PROMPT
         prompt_version = DEFAULT_BRIEFING_PROMPT_VERSION
 
-    user_prompt = _build_input_payload(lead, campaign)
+    # Resolve the org timezone so all timestamps in the LLM payload — and any
+    # times the model surfaces in the briefing — match what the agent sees in
+    # the UI (FR-005a, FR-012).
+    org_tz_result = await session.execute(
+        select(Organization.timezone).where(Organization.org_id == current_user.org_id)
+    )
+    org_tz = org_tz_result.scalar() or "Asia/Jerusalem"
+
+    user_prompt = _build_input_payload(lead, campaign, org_tz)
 
     client = llm_client or LLMClient(model="fast")
     try:

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, field_validator
 from typing import Optional
@@ -10,6 +10,7 @@ from app.database import get_session
 from app.core.dependencies import get_current_user, require_admin
 from app.models.base import User, Organization
 from app.services.org_phone_number_service import OrgPhoneNumberService
+from app.services import timezone_service
 from sqlalchemy.future import select
 
 router = APIRouter(prefix="/organizations", tags=["Organization Phone Numbers"])
@@ -49,6 +50,7 @@ class OrgSettingsUpdateRequest(BaseModel):
     org_name: Optional[str] = None
     bus_type: Optional[str] = None
     max_phone_numbers: Optional[int] = None
+    timezone: Optional[str] = None
 
     @field_validator("org_name")
     @classmethod
@@ -77,6 +79,8 @@ class OrgSettingsResponse(BaseModel):
     bus_type: Optional[str] = None
     max_phone_numbers: int
     num_agents: int
+    timezone: str
+    timezone_is_default: bool
     model_config = {"from_attributes": True}
 
 
@@ -184,6 +188,17 @@ async def update_org_settings(
         org.bus_type = payload.bus_type
     if payload.max_phone_numbers is not None:
         org.max_phone_numbers = payload.max_phone_numbers
+    if payload.timezone is not None:
+        if not timezone_service.is_valid_iana(payload.timezone):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"detail": "INVALID_TIMEZONE", "value": payload.timezone},
+            )
+        org.timezone = payload.timezone
+        # Saving the timezone field — even when its value equals the default —
+        # is treated as an explicit confirmation and flips the default marker
+        # off permanently (FR-010, US3-AC2).
+        org.timezone_is_default = False
 
     await db.commit()
     await db.refresh(org)
