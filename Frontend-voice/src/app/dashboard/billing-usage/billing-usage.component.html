@@ -1,0 +1,241 @@
+<!-- Page header -->
+<div class="relative mb-[28px] rounded-2xl overflow-hidden shadow-lg"
+    style="background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #2563eb 100%);">
+    <div class="relative z-10 px-[28px] py-[24px] md:flex md:items-center md:justify-between">
+        <div class="flex items-center gap-[16px]">
+            <div class="w-[50px] h-[50px] rounded-2xl flex items-center justify-center flex-shrink-0"
+                style="background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.25);">
+                <i class="material-symbols-outlined !text-[26px] text-white">payments</i>
+            </div>
+            <div>
+                <h4 class="!mb-0 !text-white font-bold tracking-tight">{{ 'BILLING.TITLE' | translate }}</h4>
+                @if (summary()) {
+                <p class="text-[13px] mt-[3px]" style="color: rgba(255,255,255,0.65);">{{ periodLabel() }}</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading state -->
+@if (loading()) {
+<div class="flex items-center justify-center py-[60px]">
+    <span class="text-gray-500 dark:text-gray-400">{{ 'BILLING.LOADING' | translate }}</span>
+</div>
+}
+
+<!-- Error state -->
+@if (error()) {
+<div class="trezo-card bg-red-50 dark:bg-red-900/20 p-[20px] rounded-md mb-[25px]">
+    <p class="text-red-600 dark:text-red-400">{{ error() }}</p>
+</div>
+}
+
+<!-- Summary cards -->
+@if (summary(); as s) {
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-[20px] mb-[25px]">
+
+    <!-- Base fee -->
+    <div class="trezo-card bg-white dark:bg-[#0c1427] p-[20px] md:p-[25px] rounded-md">
+        <div class="flex items-center gap-[12px] mb-[12px]">
+            <i class="material-symbols-outlined text-primary-500 !text-[22px]">receipt_long</i>
+            <span class="text-[13px] text-gray-500 dark:text-gray-400 font-medium">{{ 'BILLING.BASE_FEE' | translate
+                }}</span>
+        </div>
+        <p class="text-[24px] font-bold text-black dark:text-white">{{ ils(s.base_fee_agorot) }}</p>
+    </div>
+
+    <!-- Call minutes -->
+    <div class="trezo-card bg-white dark:bg-[#0c1427] p-[20px] md:p-[25px] rounded-md">
+        <div class="flex items-center gap-[12px] mb-[12px]">
+            <i class="material-symbols-outlined text-green-500 !text-[22px]">call</i>
+            <span class="text-[13px] text-gray-500 dark:text-gray-400 font-medium">{{ 'BILLING.CALLS' | translate
+                }}</span>
+        </div>
+        <p class="text-[24px] font-bold text-black dark:text-white">{{ ils(s.call_cost_agorot) }}</p>
+        <p class="text-[12px] text-gray-400 mt-[4px]">{{ s.call_minutes }} {{ 'BILLING.MINUTES' | translate }}</p>
+    </div>
+
+    <!-- AI usage -->
+    <div class="trezo-card bg-white dark:bg-[#0c1427] p-[20px] md:p-[25px] rounded-md">
+        <div class="flex items-center gap-[12px] mb-[12px]">
+            <i class="material-symbols-outlined text-purple-500 !text-[22px]">smart_toy</i>
+            <span class="text-[13px] text-gray-500 dark:text-gray-400 font-medium">{{ 'BILLING.AI' | translate }}</span>
+        </div>
+        <p class="text-[24px] font-bold text-black dark:text-white">{{ ils(s.ai_cost_agorot) }}</p>
+    </div>
+
+    <!-- Extra numbers -->
+    <div class="trezo-card bg-white dark:bg-[#0c1427] p-[20px] md:p-[25px] rounded-md">
+        <div class="flex items-center gap-[12px] mb-[12px]">
+            <i class="material-symbols-outlined text-orange-500 !text-[22px]">phone</i>
+            <span class="text-[13px] text-gray-500 dark:text-gray-400 font-medium">{{ 'BILLING.NUMBERS' | translate
+                }}</span>
+        </div>
+        <p class="text-[24px] font-bold text-black dark:text-white">{{ ils(s.extra_numbers_cost_agorot) }}</p>
+    </div>
+</div>
+
+<!-- Total -->
+<div
+    class="trezo-card bg-white dark:bg-[#0c1427] p-[20px] md:p-[25px] rounded-md mb-[25px] flex items-center justify-between">
+    <span class="text-[16px] font-bold text-black dark:text-white">{{ 'BILLING.TOTAL' | translate }}</span>
+    <span class="text-[28px] font-bold text-primary-500">{{ ils(s.total_agorot) }}</span>
+</div>
+
+<!-- Call usage section -->
+<div class="trezo-card bg-white dark:bg-[#0c1427] mb-[20px] rounded-md overflow-hidden">
+    <button type="button" class="w-full flex items-center justify-between p-[20px] md:p-[25px] text-left"
+        (click)="toggleCalls()">
+        <span class="font-semibold text-black dark:text-white">{{ 'BILLING.CALL_USAGE_TITLE' | translate }}</span>
+        <i class="material-symbols-outlined !text-[20px] text-gray-400 transition-transform"
+            [class.rotate-180]="callsExpanded()">expand_more</i>
+    </button>
+    @if (callsExpanded()) {
+    <div class="border-t border-gray-100 dark:border-[#172036]">
+        @if (callsLoading()) {
+        <p class="p-[20px] text-gray-400 text-[13px]">{{ 'BILLING.LOADING' | translate }}</p>
+        } @else {
+        @if (callLines(); as cl) {
+        <div class="overflow-x-auto">
+            <table class="w-full text-[13px]">
+                <thead class="bg-gray-50 dark:bg-[#172036]">
+                    <tr>
+                        <th class="text-left px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_DATE' |
+                            translate }}</th>
+                        <th class="text-right px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_DURATION' |
+                            translate }}</th>
+                        <th class="text-right px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_BILL_MIN' |
+                            translate }}</th>
+                        <th class="text-right px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_COST' |
+                            translate }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of cl.items; track row.call_id) {
+                    <tr class="border-t border-gray-50 dark:border-[#172036] hover:bg-gray-50 dark:hover:bg-[#172036]">
+                        <td class="px-[20px] py-[10px] text-gray-600 dark:text-gray-300">
+                            {{ row.created_at_utc | date:'d/M/yy HH:mm' }}
+                        </td>
+                        <td class="px-[20px] py-[10px] text-right text-gray-600 dark:text-gray-300">{{
+                            row.duration_seconds }}s</td>
+                        <td class="px-[20px] py-[10px] text-right">
+                            @if (row.non_billable) {
+                            <span
+                                class="text-[11px] bg-gray-100 dark:bg-gray-700 text-gray-500 px-[8px] py-[3px] rounded-full">{{
+                                'BILLING.NON_BILLABLE' | translate }}</span>
+                            } @else {
+                            <span class="text-gray-600 dark:text-gray-300">{{ row.billable_minutes }}</span>
+                            }
+                        </td>
+                        <td class="px-[20px] py-[10px] text-right font-medium text-black dark:text-white">{{
+                            ils(row.cost_agorot) }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        }
+        }
+    </div>
+    }
+</div>
+
+<!-- AI usage section -->
+<div class="trezo-card bg-white dark:bg-[#0c1427] mb-[20px] rounded-md overflow-hidden">
+    <button type="button" class="w-full flex items-center justify-between p-[20px] md:p-[25px] text-left"
+        (click)="toggleAI()">
+        <span class="font-semibold text-black dark:text-white">{{ 'BILLING.AI_USAGE_TITLE' | translate }}</span>
+        <i class="material-symbols-outlined !text-[20px] text-gray-400 transition-transform"
+            [class.rotate-180]="aiExpanded()">expand_more</i>
+    </button>
+    @if (aiExpanded()) {
+    <div class="border-t border-gray-100 dark:border-[#172036]">
+        @if (aiLoading()) {
+        <p class="p-[20px] text-gray-400 text-[13px]">{{ 'BILLING.LOADING' | translate }}</p>
+        } @else {
+        @if (aiLines(); as al) {
+        <div class="overflow-x-auto">
+            <table class="w-full text-[13px]">
+                <thead class="bg-gray-50 dark:bg-[#172036]">
+                    <tr>
+                        <th class="text-left px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_CALL' |
+                            translate }}</th>
+                        <th class="text-right px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_TOKENS' |
+                            translate }}</th>
+                        <th class="text-right px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.AI_MINUTES' |
+                            translate }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of al.items; track row.analysis_id) {
+                    <tr class="border-t border-gray-50 dark:border-[#172036] hover:bg-gray-50 dark:hover:bg-[#172036]">
+                        <td class="px-[20px] py-[10px] text-gray-400 font-mono text-[11px]">{{ row.call_id | slice:0:8
+                            }}…</td>
+                        <td class="px-[20px] py-[10px] text-right text-gray-600 dark:text-gray-300">{{ row.total_tokens
+                            }}</td>
+                        <td class="px-[20px] py-[10px] text-right text-gray-600 dark:text-gray-300">{{ row.ai_minutes }}
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        }
+        }
+    </div>
+    }
+</div>
+
+<!-- Numbers section -->
+<div class="trezo-card bg-white dark:bg-[#0c1427] mb-[25px] rounded-md overflow-hidden">
+    <button type="button" class="w-full flex items-center justify-between p-[20px] md:p-[25px] text-left"
+        (click)="toggleNumbers()">
+        <span class="font-semibold text-black dark:text-white">{{ 'BILLING.NUMBERS_TITLE' | translate }}</span>
+        <i class="material-symbols-outlined !text-[20px] text-gray-400 transition-transform"
+            [class.rotate-180]="numbersExpanded()">expand_more</i>
+    </button>
+    @if (numbersExpanded()) {
+    <div class="border-t border-gray-100 dark:border-[#172036]">
+        @if (numbersLoading()) {
+        <p class="p-[20px] text-gray-400 text-[13px]">{{ 'BILLING.LOADING' | translate }}</p>
+        } @else {
+        @if (numberLines(); as nl) {
+        <div class="overflow-x-auto">
+            <table class="w-full text-[13px]">
+                <thead class="bg-gray-50 dark:bg-[#172036]">
+                    <tr>
+                        <th class="text-left px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_NUMBER' |
+                            translate }}</th>
+                        <th class="text-right px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_DAYS' |
+                            translate }}</th>
+                        <th class="text-right px-[20px] py-[10px] text-gray-500 font-medium">{{ 'BILLING.COL_COST' |
+                            translate }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of nl.items; track row.org_phone_number_id) {
+                    <tr class="border-t border-gray-50 dark:border-[#172036] hover:bg-gray-50 dark:hover:bg-[#172036]">
+                        <td class="px-[20px] py-[10px] text-gray-700 dark:text-gray-200 font-medium">
+                            {{ row.phone_number }}
+                            @if (row.included) {
+                            <span
+                                class="ltr:ml-[8px] rtl:mr-[8px] text-[11px] bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-[8px] py-[3px] rounded-full">{{
+                                'BILLING.INCLUDED' | translate }}</span>
+                            }
+                        </td>
+                        <td class="px-[20px] py-[10px] text-right text-gray-600 dark:text-gray-300">{{
+                            row.days_held_in_period }}</td>
+                        <td class="px-[20px] py-[10px] text-right font-medium text-black dark:text-white">{{
+                            ils(row.cost_agorot) }}</td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        }
+        }
+    </div>
+    }
+</div>
+}

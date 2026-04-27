@@ -177,7 +177,7 @@
                         />
                     </div>
 
-                    <div class="mb-[20px]">
+                    <div class="mb-[16px]">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-[6px]">
                             {{ 'PHONE_NUMBERS.FIELD_LABEL' | translate }}
                         </label>
@@ -188,6 +188,24 @@
                             placeholder="{{ 'PHONE_NUMBERS.LABEL_PLACEHOLDER' | translate }}"
                             class="w-full border border-gray-200 dark:border-gray-600 rounded-md py-[10px] px-[14px] text-sm bg-white dark:bg-[#0a1020] text-gray-800 dark:text-white placeholder-gray-400 focus:outline-none focus:border-primary-500 transition-colors"
                         />
+                    </div>
+
+                    <div class="mb-[20px]">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-[6px]">
+                            {{ 'PHONE_NUMBERS.FIELD_MONTHLY_COST' | translate }} (₪)
+                        </label>
+                        @if (editingPhone.phone_number === phoneNumbers[0]?.phone_number) {
+                            <p class="text-[12px] text-gray-400 dark:text-gray-500 mt-[4px]">{{ 'PHONE_NUMBERS.MAIN_NUMBER_FREE' | translate }}</p>
+                        } @else {
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                [(ngModel)]="editMonthlyCostIls"
+                                name="editMonthlyCostIls"
+                                class="w-full border border-gray-200 dark:border-gray-600 rounded-md py-[10px] px-[14px] text-sm bg-white dark:bg-[#0a1020] text-gray-800 dark:text-white focus:outline-none focus:border-primary-500 transition-colors"
+                            />
+                        }
                     </div>
 
                     <div class="flex gap-[10px] justify-end">

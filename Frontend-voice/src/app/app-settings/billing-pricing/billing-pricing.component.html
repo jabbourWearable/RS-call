@@ -1,0 +1,50 @@
+@if (loading()) {
+    <p class="text-gray-400 py-[20px]">{{ 'BILLING.LOADING' | translate }}</p>
+} @else {
+    <div class="max-w-[480px]">
+        <p class="text-[13px] text-gray-500 dark:text-gray-400 mb-[24px]">{{ 'BILLING.PRICING_SUBTITLE' | translate }}</p>
+
+        @if (error()) {
+            <div class="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-[13px] p-[12px] rounded-md mb-[20px]">
+                {{ error() }}
+            </div>
+        }
+        @if (saved()) {
+            <div class="bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 text-[13px] p-[12px] rounded-md mb-[20px]">
+                {{ 'BILLING.SAVED' | translate }}
+            </div>
+        }
+
+        <div class="space-y-[16px]">
+            <div>
+                <label class="block text-[13px] font-medium text-gray-700 dark:text-gray-300 mb-[6px]">
+                    {{ 'BILLING.RATE_BASE_FEE' | translate }} (₪)
+                </label>
+                <input type="number" min="0" step="0.01"
+                    [ngModel]="baseFee()" (ngModelChange)="baseFee.set($event)"
+                    class="w-full border border-gray-200 dark:border-[#172036] rounded-md px-[12px] py-[8px] text-[14px] bg-white dark:bg-[#0c1427] text-black dark:text-white focus:outline-none focus:border-primary-500" />
+            </div>
+            <div>
+                <label class="block text-[13px] font-medium text-gray-700 dark:text-gray-300 mb-[6px]">
+                    {{ 'BILLING.RATE_CALL_MIN' | translate }} (₪/{{ 'BILLING.MINUTES' | translate }})
+                </label>
+                <input type="number" min="0" step="0.01"
+                    [ngModel]="callMin()" (ngModelChange)="callMin.set($event)"
+                    class="w-full border border-gray-200 dark:border-[#172036] rounded-md px-[12px] py-[8px] text-[14px] bg-white dark:bg-[#0c1427] text-black dark:text-white focus:outline-none focus:border-primary-500" />
+            </div>
+            <div>
+                <label class="block text-[13px] font-medium text-gray-700 dark:text-gray-300 mb-[6px]">
+                    {{ 'BILLING.RATE_AI_FEE' | translate }} (₪)
+                </label>
+                <input type="number" min="0" step="0.01"
+                    [ngModel]="aiMin()" (ngModelChange)="aiMin.set($event)"
+                    class="w-full border border-gray-200 dark:border-[#172036] rounded-md px-[12px] py-[8px] text-[14px] bg-white dark:bg-[#0c1427] text-black dark:text-white focus:outline-none focus:border-primary-500" />
+            </div>
+        </div>
+
+        <button type="button" (click)="save()" [disabled]="saving()"
+            class="mt-[24px] bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white font-medium py-[9px] px-[20px] rounded-md text-[14px] transition-colors">
+            {{ saving() ? ('BILLING.SAVING' | translate) : ('BILLING.SAVE_RATES' | translate) }}
+        </button>
+    </div>
+}

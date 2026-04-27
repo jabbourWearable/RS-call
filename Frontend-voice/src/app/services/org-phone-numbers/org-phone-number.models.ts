@@ -6,6 +6,7 @@ export interface OrgPhoneNumber {
     phone_number: string;
     label: string | null;
     is_active: boolean;
+    monthly_cost_agorot: number;
     created_at: string;
 }
 
@@ -19,6 +20,7 @@ export interface CreatePhoneNumberRequest {
 export interface UpdatePhoneNumberRequest {
     label?: string;
     is_active?: boolean;
+    monthly_cost_agorot?: number;
 }
 
 export interface UpdateOrgSettingsRequest {

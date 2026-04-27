@@ -71,7 +71,7 @@ class LLMService:
         )
 
         try:
-            raw = self.client.complete(
+            raw, input_tokens, output_tokens = self.client.complete_with_usage(
                 system_prompt=self.SYSTEM_PROMPT,
                 user_prompt=user_prompt,
                 temperature=0.2,
@@ -83,7 +83,7 @@ class LLMService:
             sections = self._validate_sections(parsed)
 
             if sections is None:
-                return self._failed_result(raw, prompt_version)
+                return self._failed_result(raw, prompt_version, input_tokens, output_tokens)
 
             return {
                 "summary_sections": sections,
@@ -93,6 +93,8 @@ class LLMService:
                 "sentiment": "neutral",
                 "key_points": [],
                 "next_action": None,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
             }
 
         except Exception as e:
@@ -153,7 +155,8 @@ class LLMService:
                 result[key] = value
         return result
 
-    def _failed_result(self, raw_text: str, prompt_version: str) -> dict:
+    def _failed_result(self, raw_text: str, prompt_version: str,
+                       input_tokens: int = 0, output_tokens: int = 0) -> dict:
         return {
             "summary_sections": None,
             "summary_status": "failed",
@@ -162,6 +165,8 @@ class LLMService:
             "sentiment": "neutral",
             "key_points": [],
             "next_action": None,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
         }
 
     def _empty_result(self) -> dict:

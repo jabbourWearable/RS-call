@@ -55,6 +55,29 @@ class LLMClient:
 
         return response.choices[0].message.content.strip()
 
+    def complete_with_usage(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float = 0.3,
+        max_tokens: int = 800,
+    ) -> tuple[str, int, int]:
+        """Like complete() but also returns (text, input_tokens, output_tokens)."""
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+        text = response.choices[0].message.content.strip()
+        usage = response.usage
+        input_tok = usage.prompt_tokens if usage else 0
+        output_tok = usage.completion_tokens if usage else 0
+        return text, input_tok, output_tok
+
     # ── SWITCH MODEL ──────────────────────────────────────────────────────────
 
     def use_model(self, model: str):

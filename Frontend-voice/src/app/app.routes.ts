@@ -236,6 +236,7 @@ import { CtTransactionsComponent } from './pages/crypto-trader-page/ct-transacti
 import { CtGainersLosersComponent } from './pages/crypto-trader-page/ct-gainers-losers/ct-gainers-losers.component';
 import { CtWalletComponent } from './pages/crypto-trader-page/ct-wallet/ct-wallet.component';
 import { authGuard } from './guards/auth.guard';
+import { adminGuard } from './guards/admin.guard';
 import { CContactsComponent as AppContactsComponent } from './contacts/contacts.component';
 import { CLeadsComponent as AppLeadsComponent } from './leads/leads.component';
 import { CampaignsComponent } from './campaigns/campaigns.component';
@@ -244,6 +245,8 @@ import { AppSettingsComponent } from './app-settings/app-settings.component';
 import { GeneralSettingsComponent } from './app-settings/general-settings/general-settings.component';
 import { UserManagementComponent } from './app-settings/user-management/user-management.component';
 import { PhoneNumbersComponent } from './app-settings/phone-numbers/phone-numbers.component';
+import { BillingUsageComponent } from './dashboard/billing-usage/billing-usage.component';
+
 
 export const routes: Routes = [
     {
@@ -274,9 +277,11 @@ export const routes: Routes = [
                     { path: '', redirectTo: 'general-settings', pathMatch: 'full' },
                     { path: 'general-settings', component: GeneralSettingsComponent },
                     { path: 'phone-numbers', component: PhoneNumbersComponent },
-                    { path: 'user-management', component: UserManagementComponent }
+                    { path: 'user-management', component: UserManagementComponent },
+
                 ]
             },
+            { path: 'billing-usage', component: BillingUsageComponent, canActivate: [adminGuard] },
             
             {
                 path: 'settings',

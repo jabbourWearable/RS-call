@@ -33,6 +33,7 @@ export class PhoneNumbersComponent implements OnInit {
     showEditDialog = false;
     editingPhone: OrgPhoneNumber | null = null;
     editLabel = '';
+    editMonthlyCostIls = 0;
     editSubmitting = false;
 
     // Delete dialog
@@ -111,6 +112,7 @@ export class PhoneNumbersComponent implements OnInit {
     openEditDialog(phone: OrgPhoneNumber): void {
         this.editingPhone = phone;
         this.editLabel = phone.label ?? '';
+        this.editMonthlyCostIls = phone.monthly_cost_agorot / 100;
         this.showEditDialog = true;
     }
 
@@ -122,9 +124,11 @@ export class PhoneNumbersComponent implements OnInit {
     submitEdit(): void {
         if (!this.editingPhone) return;
         this.editSubmitting = true;
+        const isMain = this.editingPhone.phone_number === this.phoneNumbers[0]?.phone_number;
         this.phoneNumberService
             .update(this.editingPhone.phone_id, {
                 label: this.editLabel.trim() || undefined,
+                monthly_cost_agorot: isMain ? undefined : Math.round(this.editMonthlyCostIls * 100),
             })
             .subscribe({
                 next: () => {

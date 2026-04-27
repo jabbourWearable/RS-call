@@ -49,6 +49,7 @@ class Organization(SQLModel, table=True):
     campaigns: List["Campaign"] = Relationship(back_populates="organization")
     leads: List["Lead"] = Relationship(back_populates="organization")
     phone_numbers: List["OrgPhoneNumber"] = Relationship(back_populates="organization")
+    price_list: Optional["BillingPriceList"] = Relationship(back_populates="organization")
 
 # =========================
 # OrgPhoneNumber
@@ -61,6 +62,7 @@ class OrgPhoneNumber(SQLModel, table=True):
     phone_number: str
     label: Optional[str] = None
     is_active: bool = Field(default=True)
+    monthly_cost_agorot: float = Field(default=0.0, ge=0)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     # Relationships
@@ -310,6 +312,10 @@ class CallAnalysis(SQLModel, table=True):
     summary_status: str = Field(default="unstructured_legacy", max_length=32)
     prompt_version_used: Optional[str] = Field(default=None, max_length=32)
 
+    # LLM token usage captured per Groq call (input + output); NULL for pre-migration rows
+    input_tokens: Optional[int] = Field(default=None, ge=0)
+    output_tokens: Optional[int] = Field(default=None, ge=0)
+
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -414,3 +420,25 @@ class InboundCallNotification(SQLModel, table=True):
     campaign_name: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     read_at: Optional[datetime] = Field(default=None)
+
+# =========================
+# BillingPriceList
+# =========================
+class BillingPriceList(SQLModel, table=True):
+    __tablename__ = "billingpricelist"
+    __table_args__ = (UniqueConstraint("org_id", name="uq_billingpricelist_org_id"),)
+
+    pricelist_id: UUID = Field(default_factory=uuid4, primary_key=True)
+    org_id: UUID = Field(foreign_key="organization.org_id", index=True)
+    currency: str = Field(default="ILS", max_length=3)
+
+    # Stored as float agorot to support fractional rates (e.g. 0.005 agorot/min)
+    base_fee_agorot: float = Field(default=0.0, ge=0)
+    per_call_minute_agorot: float = Field(default=0.0, ge=0)
+    ai_fee_agorot: float = Field(default=0.0, ge=0)
+
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_by: Optional[UUID] = Field(default=None, foreign_key="user.user_id")
+
+    # Relationships
+    organization: Optional[Organization] = Relationship(back_populates="price_list")
