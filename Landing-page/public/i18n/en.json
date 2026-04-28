@@ -49,40 +49,6 @@
       "DESC": "Connect Kolligent to your CRM, WhatsApp, Make, Zapier, and more — no code needed, no dedicated hardware required."
     }
   },
-  "TESTIMONIALS": {
-    "BADGE": "Testimonials",
-    "TITLE": "Sales Teams Love Kolligent. Here's What They're Saying.",
-    "T1": {
-      "TEXT": "Since switching to Kolligent, our team makes three times as many calls a day. The auto-dialer alone paid for itself in the first week.",
-      "NAME": "Noam Levi",
-      "ROLE": "Sales Manager, FinanceFirst"
-    },
-    "T2": {
-      "TEXT": "The AI summaries after each call are a game-changer. My reps no longer spend 20 minutes writing notes — they just move on to the next lead.",
-      "NAME": "Shai Cohen",
-      "ROLE": "VP Sales, InsurePro"
-    },
-    "T3": {
-      "TEXT": "Our conversion rate more than doubled in two months. Kolligent's lead prioritization makes sure we always call the right person at the right time.",
-      "NAME": "Itamar Ben-David",
-      "ROLE": "CEO, Invest Capital"
-    },
-    "T4": {
-      "TEXT": "Dead time between calls is gone. Kolligent keeps the pipeline moving and my managers can see everything happening in real time.",
-      "NAME": "Ofek Sharon",
-      "ROLE": "Operations Director, PromoGroup"
-    },
-    "T5": {
-      "TEXT": "We handled twice the call volume with the same team size. Kolligent is the most impactful tool we've added to our stack this year.",
-      "NAME": "Yifat Mizrahi",
-      "ROLE": "Head of Sales, CallBiz"
-    },
-    "T6": {
-      "TEXT": "Setup took less than a day. Within a week our team was operating at full speed. The WhatsApp integration was the cherry on top.",
-      "NAME": "Gil Avraham",
-      "ROLE": "Co-founder, StartupSales"
-    }
-  },
   "TEAM": {
     "BADGE": "Our Team",
     "TITLE": "Built by People Who Understand Sales. Meet the Team Behind Kolligent.",
