@@ -1,0 +1,26 @@
+<div class="relative">
+    <button
+        type="button"
+        (click)="toggle()"
+        class="flex items-center gap-[6px] text-gray-500 dark:text-gray-400 text-[15px] xl:text-md font-medium transition-all hover:text-primary-600 py-[11px]"
+    >
+        <span>{{ langService.current.flag }}</span>
+        <span>{{ langService.current.label }}</span>
+        <i class="ri-arrow-down-s-line text-[18px] transition-transform" [ngClass]="{'rotate-180': isOpen}"></i>
+    </button>
+    @if (isOpen) {
+        <div class="absolute ltr:right-0 rtl:left-0 top-full mt-[4px] w-[150px] bg-white dark:bg-[#0c1427] rounded-md shadow-3xl border border-gray-100 dark:border-[#172036] py-[8px] z-[100]">
+            @for (lang of langService.languages; track lang.code) {
+                <button
+                    type="button"
+                    (click)="select(lang.code)"
+                    class="flex items-center gap-[10px] w-full px-[15px] py-[8px] text-[14px] text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-gray-50 dark:hover:bg-[#15203c] transition-all"
+                    [ngClass]="{'text-primary-600 dark:text-primary-400 font-semibold': lang.code === langService.currentLang}"
+                >
+                    <span>{{ lang.flag }}</span>
+                    <span>{{ lang.label }}</span>
+                </button>
+            }
+        </div>
+    }
+</div>

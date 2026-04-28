@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { CommonModule, ViewportScroller } from '@angular/common';
 import { RouterOutlet, Router, Event, NavigationEnd } from '@angular/router';
+import { TranslateService } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-root',
@@ -16,8 +17,12 @@ export class App {
 
     constructor(
         public router: Router,
-        private viewportScroller: ViewportScroller
+        private viewportScroller: ViewportScroller,
+        private translate: TranslateService
     ) {
+        const saved = localStorage.getItem('lang') || 'en';
+        translate.setDefaultLang('en');
+        translate.use(saved);
         this.router.events.subscribe((event: Event) => {
             if (event instanceof NavigationEnd) {
                 const currentUrl = event.urlAfterRedirects;

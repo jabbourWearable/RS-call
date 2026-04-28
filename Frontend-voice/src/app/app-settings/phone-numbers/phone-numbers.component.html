@@ -194,7 +194,7 @@
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-[6px]">
                             {{ 'PHONE_NUMBERS.FIELD_MONTHLY_COST' | translate }} (₪)
                         </label>
-                        @if (editingPhone.phone_number === phoneNumbers[0]?.phone_number) {
+                        @if (editingPhone.phone_number === phoneNumbers[0].phone_number) {
                             <p class="text-[12px] text-gray-400 dark:text-gray-500 mt-[4px]">{{ 'PHONE_NUMBERS.MAIN_NUMBER_FREE' | translate }}</p>
                         } @else {
                             <input

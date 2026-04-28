@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -13,7 +13,7 @@ import { WhatsappLinkService } from '../../services/whatsapp/whatsapp-link.servi
 @Component({
     selector: 'app-phone-numbers',
     standalone: true,
-    imports: [CommonModule, FormsModule, TranslateModule],
+    imports: [NgClass, DatePipe, FormsModule, TranslateModule],
     templateUrl: './phone-numbers.component.html',
     styleUrl: './phone-numbers.component.scss',
 })

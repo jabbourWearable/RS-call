@@ -1,7 +1,6 @@
 import { Component } from '@angular/core';
 import { NgScrollbarModule } from 'ngx-scrollbar';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { NgClass } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 
 interface MenuItem {
@@ -11,7 +10,7 @@ interface MenuItem {
 
 @Component({
     selector: 'app-sidebar',
-    imports: [NgScrollbarModule, RouterLinkActive, RouterLink, NgClass, TranslateModule],
+    imports: [NgScrollbarModule, RouterLinkActive, RouterLink, TranslateModule],
     templateUrl: './sidebar.component.html',
     styleUrl: './sidebar.component.scss'
 })
