@@ -13,6 +13,7 @@ try {
 }
 
 const apiUrl = process.env.API_URL;
+const adminWhatsAppNumber = process.env.ADMIN_WHATSAPP_NUMBER || '+972509444706';
 
 if (!apiUrl) {
   console.error('[generate-env] Missing API_URL. Set it in Frontend-voice/.env (local) or in Vercel Environment Variables (prod).');
@@ -28,10 +29,10 @@ export const environment = {
     tokenRefreshBufferMs: 60000,
     logLevel: 'error' as const,
     campaignSecondaryFieldsEnabled: false,
-    adminWhatsAppNumber: '+972509444706',
+    adminWhatsAppNumber: '${adminWhatsAppNumber}',
 };
 `;
 
 const outPath = path.join(__dirname, '../src/environments/environment.prod.ts');
 fs.writeFileSync(outPath, content);
-console.log(`[generate-env] Wrote ${path.relative(process.cwd(), outPath)} (apiUrl=${apiUrl})`);
+console.log(`[generate-env] Wrote ${path.relative(process.cwd(), outPath)} (apiUrl=${apiUrl}, adminWhatsApp=${adminWhatsAppNumber})`);
