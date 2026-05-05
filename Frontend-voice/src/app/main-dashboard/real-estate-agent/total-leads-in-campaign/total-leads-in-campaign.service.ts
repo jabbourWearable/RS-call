@@ -122,7 +122,9 @@ export class TotalRevenueService {
                 };
 
                 // Initialize and render the chart
-                this.chartInstance = new ApexCharts(document.querySelector('#LEADS_PER_CAMPAIGN_chart'), options);
+                const chartEl = document.querySelector<HTMLElement>('#LEADS_PER_CAMPAIGN_chart');
+                if (!chartEl) return;
+                this.chartInstance = new ApexCharts(chartEl, options as any);
                 this.chartInstance.render();
             } catch (error) {
                 console.error('Error loading ApexCharts:', error);
