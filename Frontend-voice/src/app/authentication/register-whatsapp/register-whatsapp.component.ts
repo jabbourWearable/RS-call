@@ -38,7 +38,7 @@ export class RegisterWhatsappComponent implements OnInit {
         private whatsapp: WhatsappLinkService,
     ) {
         this.translate.addLangs(['en', 'ar', 'he']);
-        this.translate.setDefaultLang('en');
+        this.translate.setFallbackLang('en');
     }
 
     ngOnInit(): void {

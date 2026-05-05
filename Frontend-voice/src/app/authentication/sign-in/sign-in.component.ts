@@ -44,7 +44,7 @@ export class SignInComponent implements OnInit {
         private router: Router,
     ) {
         this.translate.addLangs(['en', 'ar', 'he']);
-        this.translate.setDefaultLang('en');
+        this.translate.setFallbackLang('en');
     }
 
     ngOnInit(): void {

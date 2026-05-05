@@ -1,7 +1,11 @@
 /* eslint-disable */
-// Generates src/environments/environment.prod.ts from .env at build time.
+// Generates src/environments/environment.ts from .env at build time.
 // Local: reads Frontend-voice/.env via dotenv.
 // Vercel: process.env is populated from the project's Environment Variables — no .env file needed.
+//
+// NOTE: this overwrites environment.ts (the file Angular actually bundles, since
+// angular.json has no fileReplacements). After a prod build locally, run
+// `git checkout src/environments/environment.ts` to restore the dev defaults.
 
 const fs = require('fs');
 const path = require('path');
@@ -33,6 +37,6 @@ export const environment = {
 };
 `;
 
-const outPath = path.join(__dirname, '../src/environments/environment.prod.ts');
+const outPath = path.join(__dirname, '../src/environments/environment.ts');
 fs.writeFileSync(outPath, content);
 console.log(`[generate-env] Wrote ${path.relative(process.cwd(), outPath)} (apiUrl=${apiUrl}, adminWhatsApp=${adminWhatsAppNumber})`);

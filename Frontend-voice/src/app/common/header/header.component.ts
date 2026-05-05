@@ -62,7 +62,7 @@ export class HeaderComponent {
         this.notifItems = this.inboundNotifs.items;
         this.notifUnread = this.inboundNotifs.unreadCount;
         this.translate.addLangs(['en', 'ar', 'he']);
-        this.translate.setDefaultLang('en');
+        this.translate.setFallbackLang('en');
     }
 
     ngOnInit(): void {

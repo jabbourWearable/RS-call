@@ -41,7 +41,7 @@ export class RecoverWhatsappComponent implements OnInit {
         private router: Router,
     ) {
         this.translate.addLangs(['en', 'ar', 'he']);
-        this.translate.setDefaultLang('en');
+        this.translate.setFallbackLang('en');
 
         // Pre-fill the email from the sign-in page's `[state]="{ email }"` handoff
         // if it was provided. Fall back to history.state for full-page reloads.

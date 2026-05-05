@@ -21,7 +21,7 @@ export class App {
         private translate: TranslateService
     ) {
         const saved = localStorage.getItem('lang') || 'en';
-        translate.setDefaultLang('en');
+        translate.setFallbackLang('en');
         translate.use(saved);
         this.router.events.subscribe((event: Event) => {
             if (event instanceof NavigationEnd) {

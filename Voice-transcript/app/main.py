@@ -54,14 +54,21 @@ app.openapi = custom_openapi
 # Add your frontend origin(s) here (e.g. "http://localhost:3000")
 ALLOWED_ORIGINS = [
     "http://localhost:3000",
+    "http://localhost:4200",
     "http://localhost:5173",
     "http://127.0.0.1:3000",
+    "http://127.0.0.1:4200",
     "http://127.0.0.1:5173",
+    "https://kolligentapp-gules.vercel.app",
 ]
+
+# Allow all Vercel preview URLs for this project (e.g. kolligentapp-*-jabbourdan.vercel.app)
+ALLOWED_ORIGIN_REGEX = r"^https://kolligentapp[a-z0-9-]*\.vercel\.app$"
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

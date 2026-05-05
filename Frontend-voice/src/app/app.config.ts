@@ -7,6 +7,7 @@ import { provideTranslateHttpLoader } from '@ngx-translate/http-loader';
 import { routes } from './app.routes';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { authInterceptor } from './interceptors/auth.interceptor';
+import { ngrokInterceptor } from './interceptors/ngrok.interceptor';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -15,11 +16,11 @@ export const appConfig: ApplicationConfig = {
         provideRouter(routes),
         provideAnimationsAsync(),
         provideHttpClient(
-            withInterceptors([authInterceptor]) // attach Bearer token + auto-refresh on 401
+            withInterceptors([ngrokInterceptor, authInterceptor]) // skip ngrok warning + attach Bearer token + auto-refresh on 401
         ),
         importProvidersFrom(
             TranslateModule.forRoot({
-                defaultLanguage: 'en',
+                fallbackLang: 'en',
             })
         ),
         provideTranslateHttpLoader({ prefix: '/i18n/', suffix: '.json' }),
