@@ -60,6 +60,7 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:4200",
     "http://127.0.0.1:5173",
     "https://kolligentapp-gules.vercel.app",
+    "https://kolligentapp-gules.vercel.app/",
 ]
 
 # Allow all Vercel preview URLs for this project (e.g. kolligentapp-*-jabbourdan.vercel.app)
