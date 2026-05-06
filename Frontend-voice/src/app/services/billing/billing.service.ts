@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+import { environment } from '../../../environments/environment';
 import {
     AIUsageLine,
     BillingPriceList,
@@ -16,7 +17,7 @@ import {
 @Injectable({ providedIn: 'root' })
 export class BillingService {
     private readonly http = inject(HttpClient);
-    private readonly base = '/api/v1/billing';
+    private readonly base = `${environment.apiUrl}/billing`;
 
     getSummary(): Observable<BillingSummary> {
         return this.http.get<BillingSummary>(`${this.base}/summary`);
