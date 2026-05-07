@@ -252,6 +252,7 @@ class TranscribeService:
                     analysis.summary_status = "failed"
             else:
                 print("⚠️ Empty transcript — skipping AI analysis")
+                analysis.summary_status = "empty"
 
             await db.commit()
             print(f"✅ Background task complete for call_id={call_id}")

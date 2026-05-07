@@ -12,8 +12,7 @@ class TwilioService:
     # ── OUTBOUND CALL (existing) ──────────────────────────────────
 
     def create_call(self, to_number: str) -> dict:
-        target_number = to_number or settings.TO_NUMBER
-        call = self.twilio.create_test_call(target_number)
+        call = self.twilio.create_test_call(to_number)
         return {
             "sid": call.sid,
             "status": call.status,

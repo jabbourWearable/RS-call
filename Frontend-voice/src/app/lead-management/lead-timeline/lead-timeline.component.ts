@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, injec
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import { CampaignOption, CallStatusInfo, LeadManagementItem, TimelineEvent } from '../lead-management.models';
+import { CallStatusInfo, LeadManagementItem, TimelineEvent } from '../lead-management.models';
 import { LeadService } from '../../services/leads/lead.service';
 import { LeadBriefing } from '../../services/leads/lead.models';
 
@@ -17,14 +17,10 @@ export class LeadTimelineComponent implements OnChanges {
     @Input() lead: LeadManagementItem | null = null;
     @Input() events: TimelineEvent[] = [];
     @Input() callStatus: CallStatusInfo | null = null;
-    @Input() campaigns: CampaignOption[] = [];
-    @Input() selectedCampaignId = '';
 
-    @Output() campaignChanged = new EventEmitter<string>();
     @Output() commentAdded = new EventEmitter<string>();
 
     newComment = '';
-    creationNoteExpanded = false;
 
     // ─── Lead Briefing state ─────────────────────────────────────────────────
     briefing: LeadBriefing | null = null;
@@ -58,10 +54,6 @@ export class LeadTimelineComponent implements OnChanges {
         if (changes['lead']) {
             this.refreshBriefingForCurrentLead();
         }
-    }
-
-    onCampaignChange(): void {
-        this.campaignChanged.emit(this.selectedCampaignId);
     }
 
     // ─── Briefing actions ────────────────────────────────────────────────────
@@ -143,8 +135,13 @@ export class LeadTimelineComponent implements OnChanges {
         }
     }
 
-    toggleCreationNote(): void {
-        this.creationNoteExpanded = !this.creationNoteExpanded;
+    formatCreatedAt(iso: string): string {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yy = String(d.getFullYear()).slice(-2);
+        return `${dd}.${mm}.${yy}`;
     }
 
     formatDateTime(iso: string): string {
@@ -235,10 +232,23 @@ export class LeadTimelineComponent implements OnChanges {
         return event.type === 'ai_summary' && event.summary_status === 'failed';
     }
 
+    isEmpty(event: TimelineEvent): boolean {
+        return event.type === 'ai_summary' && event.summary_status === 'empty';
+    }
+
     isLegacy(event: TimelineEvent): boolean {
-        return event.type === 'ai_summary' && (
-            !event.summary_status || event.summary_status === 'unstructured_legacy'
-        );
+        return event.type === 'ai_summary'
+            && (!event.summary_status || event.summary_status === 'unstructured_legacy')
+            && !!event.ai_summary_text;
+    }
+
+    isPending(event: TimelineEvent): boolean {
+        if (event.type !== 'ai_summary') return false;
+        return !this.isGenerating(event)
+            && !this.isFailed(event)
+            && !this.isEmpty(event)
+            && !this.isStructured(event)
+            && !this.isLegacy(event);
     }
 
     getStatusI18n(status: string | null | undefined): string {

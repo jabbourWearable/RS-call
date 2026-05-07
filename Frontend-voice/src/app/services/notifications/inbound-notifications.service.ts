@@ -1,9 +1,10 @@
 import { Injectable, signal, computed, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, Subscription, interval } from 'rxjs';
-import { switchMap, catchError, of } from 'rxjs';
+import { Observable, Subscription, interval, of } from 'rxjs';
+import { switchMap, catchError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { PageVisibilityService } from '../browser/page-visibility.service';
 
 export interface InboundNotificationItem {
     notification_id: string;
@@ -37,6 +38,7 @@ export interface UnknownInboundItem {
 export class InboundNotificationsService implements OnDestroy {
 
     private pollSub: Subscription | null = null;
+    private visibilitySub: Subscription | null = null;
 
     private readonly _items = signal<InboundNotificationItem[]>([]);
     private readonly _unreadCount = signal<number>(0);
@@ -45,7 +47,10 @@ export class InboundNotificationsService implements OnDestroy {
     readonly unreadCount = this._unreadCount.asReadonly();
     readonly hasUnread = computed(() => this._unreadCount() > 0);
 
-    constructor(private http: HttpClient) {}
+    constructor(
+        private http: HttpClient,
+        private pageVisibility: PageVisibilityService,
+    ) {}
 
     refresh(): Observable<InboundNotificationsResponse> {
         return this.http
@@ -65,16 +70,28 @@ export class InboundNotificationsService implements OnDestroy {
 
         this.pollSub = interval(15000)
             .pipe(
-                switchMap(() => this.refresh().pipe(catchError(() => of(null))))
+                switchMap(() =>
+                    this.pageVisibility.isVisible()
+                        ? this.refresh().pipe(catchError(() => of(null)))
+                        : of(null)
+                )
             )
             .subscribe((res) => {
                 if (res) this.applyResponse(res);
             });
+
+        this.visibilitySub = this.pageVisibility.becameVisible$.subscribe(() => {
+            this.refresh().pipe(catchError(() => of(null))).subscribe((res) => {
+                if (res) this.applyResponse(res);
+            });
+        });
     }
 
     stop(): void {
         this.pollSub?.unsubscribe();
         this.pollSub = null;
+        this.visibilitySub?.unsubscribe();
+        this.visibilitySub = null;
     }
 
     markRead(notificationId: string): Observable<any> {

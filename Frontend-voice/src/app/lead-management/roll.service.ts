@@ -1,6 +1,8 @@
-import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable, Subject, take, takeUntil } from 'rxjs';
+import { Injectable, OnDestroy, Signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, Observable, Subject, combineLatest, map, take, takeUntil } from 'rxjs';
 import { LeadManagementService } from '../services/lead-management/lead-management.service';
+import { PageVisibilityService } from '../services/browser/page-visibility.service';
 import { TwilioVoiceService } from './twilio-voice.service';
 import { RollStats } from './lead-management.models';
 
@@ -19,7 +21,7 @@ import { RollStats } from './lead-management.models';
 export class RollService implements OnDestroy {
 
     // ── Configuration ────────────────────────────────────────────────────────
-    private readonly POLL_INTERVAL = 4000; // 4 seconds
+    private readonly POLL_INTERVAL = 9000; // 9 seconds — see specs/015-polling-optimizations
 
     // ── Internal state ───────────────────────────────────────────────────────
     private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -42,6 +44,17 @@ export class RollService implements OnDestroy {
     /** Fires when the roll pauses on a new lead (different lead_id from last) */
     readonly currentLeadChanged$: Observable<string> = this._currentLeadChanged$.asObservable();
 
+    /**
+     * True from the moment a roll is started until the first roll-status response
+     * arrives. Drives the loading skeleton in the roll panel.
+     */
+    readonly isRollStarting: Signal<boolean> = toSignal(
+        combineLatest([this._isActive$, this._rollStats$]).pipe(
+            map(([active, stats]) => active && stats === null)
+        ),
+        { initialValue: false }
+    );
+
     // ── Getters for synchronous checks ───────────────────────────────────
     get isActive(): boolean { return this._isActive$.getValue(); }
     get rollStats(): RollStats | null { return this._rollStats$.getValue(); }
@@ -54,6 +67,7 @@ export class RollService implements OnDestroy {
     constructor(
         private lmService: LeadManagementService,
         private twilioService: TwilioVoiceService,
+        private pageVisibility: PageVisibilityService,
     ) {}
 
     // ── Sync state from server (called on page load / campaign switch) ────────
@@ -189,10 +203,15 @@ export class RollService implements OnDestroy {
 
     private startPolling(): void {
         this.stopPolling(); // safety — clear any existing timer
-        this.pollRollStatus(); // immediate first poll
+        this.pollRollStatus(/* immediate */ true); // immediate first poll, bypass visibility gate
         this.pollTimer = setInterval(() => {
             this.pollRollStatus();
         }, this.POLL_INTERVAL);
+
+        // Resume promptly when the user returns to the tab while a roll is active.
+        this.pageVisibility.becameVisible$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.pollRollStatus(/* immediate */ true));
     }
 
     private stopPolling(): void {
@@ -202,8 +221,11 @@ export class RollService implements OnDestroy {
         }
     }
 
-    private pollRollStatus(): void {
+    private pollRollStatus(immediate = false): void {
         if (!this.activeCampaignId) return;
+        // Skip recurring ticks while the tab is hidden; immediate calls
+        // (initial start + on-visibility-return) always fire.
+        if (!immediate && !this.pageVisibility.isVisible()) return;
 
         this.lmService.getRollStatus(this.activeCampaignId)
             .pipe(takeUntil(this.destroy$))

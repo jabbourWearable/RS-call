@@ -34,7 +34,7 @@ _ALLOWED_AUDIO_TYPES = {
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
 class CreateCallRequest(BaseModel):
-    to_number: Optional[str] = None
+    to_number: str
 
 
 class TestTranscriptRequest(BaseModel):
@@ -51,10 +51,9 @@ def create_test_call(payload: CreateCallRequest):
     Quick test — fires a Twilio call to any number.
     Not linked to any lead, campaign, or DB record.
     """
-    to_number = payload.to_number or settings.TO_NUMBER
     twilio_client = TwilioClient()
     try:
-        call = twilio_client.create_test_call(to_number=to_number)
+        call = twilio_client.create_test_call(to_number=payload.to_number)
         return {"status": "initiated", "call_sid": call.sid}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

@@ -46,7 +46,7 @@ class LLMService:
         call_duration: str = "",
     ) -> dict:
         if not call_data:
-            return self._empty_result()
+            return self._empty_call_result(prompt_version="default")
 
         if isinstance(call_data, str):
             transcript_text = call_data
@@ -80,9 +80,22 @@ class LLMService:
             print(f"🤖 LLM raw response:\n{raw}")
 
             parsed = self._parse_json(raw)
-            sections = self._validate_sections(parsed)
+            sections, status = self._validate_sections(parsed)
 
-            if sections is None:
+            if status == "empty":
+                return {
+                    "summary_sections": None,
+                    "summary_status": "empty",
+                    "prompt_version_used": prompt_version,
+                    "summary": raw or None,
+                    "sentiment": "neutral",
+                    "key_points": [],
+                    "next_action": None,
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                }
+
+            if status == "failed":
                 return self._failed_result(raw, prompt_version, input_tokens, output_tokens)
 
             return {
@@ -99,7 +112,7 @@ class LLMService:
 
         except Exception as e:
             print(f"❌ LLMService Error: {e}")
-            return self._empty_result()
+            return self._failed_result("", prompt_version)
 
     def _parse_json(self, raw: str) -> dict:
         try:
@@ -114,14 +127,18 @@ class LLMService:
                     pass
             return {}
 
-    def _validate_sections(self, parsed: dict) -> Optional[dict]:
-        """Return cleaned sections dict, or None if the JSON has no meaningful content."""
+    def _validate_sections(self, parsed: dict) -> tuple[Optional[dict], str]:
+        """Return (sections, status) where status is one of:
+        - "available": sections has meaningful content
+        - "empty":     parsed JSON matches the schema but every field is null/empty
+        - "failed":    JSON could not be parsed or didn't match the schema at all
+        """
         if not parsed:
-            return None
+            return None, "failed"
 
         known = {k: v for k, v in parsed.items() if k in _KNOWN_SECTION_KEYS}
         if not known:
-            return None
+            return None, "failed"
 
         has_content = (
             known.get("purpose")
@@ -130,9 +147,9 @@ class LLMService:
             or (known.get("action_items") and len(known["action_items"]) > 0)
         )
         if not has_content:
-            return None
+            return None, "empty"
 
-        return self._truncate_sections(known)
+        return self._truncate_sections(known), "available"
 
     def _truncate_sections(self, sections: dict) -> dict:
         result = {}
@@ -169,13 +186,15 @@ class LLMService:
             "output_tokens": output_tokens,
         }
 
-    def _empty_result(self) -> dict:
+    def _empty_call_result(self, prompt_version: str) -> dict:
         return {
             "summary_sections": None,
-            "summary_status": "failed",
-            "prompt_version_used": None,
+            "summary_status": "empty",
+            "prompt_version_used": prompt_version,
             "summary": None,
             "sentiment": "neutral",
             "key_points": [],
             "next_action": None,
+            "input_tokens": 0,
+            "output_tokens": 0,
         }

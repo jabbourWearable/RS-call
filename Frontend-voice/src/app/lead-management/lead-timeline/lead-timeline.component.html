@@ -1,21 +1,15 @@
 @if (lead) {
     <!-- Top Info Bar -->
     <div class="grid grid-cols-3 gap-[1px] bg-gray-100 dark:bg-[#172036] rounded-lg overflow-hidden mb-[20px]">
-        <!-- Creation Note -->
+        <!-- Created By -->
         <div class="bg-white dark:bg-[#0c1427] p-[14px]">
-            <div class="flex items-center justify-between mb-[8px]">
-                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ 'LEAD_MANAGEMENT.CREATION_NOTE' | translate }}</span>
-                @if (lead.creation_note && lead.creation_note.length > 60) {
-                    <button type="button" class="text-primary-500 text-xs hover:underline" (click)="toggleCreationNote()">
-                        {{ 'LEAD_MANAGEMENT.READ_MORE' | translate }}
-                    </button>
+            <span class="text-xs font-medium text-gray-500 dark:text-gray-400 block mb-[8px]">{{ 'LEAD_MANAGEMENT.CREATED_BY' | translate }}</span>
+            <div class="flex items-center gap-[8px]">
+                <i class="material-symbols-outlined !text-[20px] text-gray-400">person</i>
+                <span class="text-sm font-medium text-black dark:text-white truncate">{{ lead.creation_note || '—' }}</span>
+                @if (lead.created_at) {
+                    <span class="text-xs text-gray-500 dark:text-gray-400">· {{ formatCreatedAt(lead.created_at) }}</span>
                 }
-            </div>
-            <div class="flex items-start gap-[8px]">
-                <i class="material-symbols-outlined !text-[18px] text-gray-400 mt-[2px]">description</i>
-                <p class="text-sm text-black dark:text-white leading-relaxed" [class.line-clamp-2]="!creationNoteExpanded">
-                    {{ lead.creation_note || ('LEAD_MANAGEMENT.NO_NOTE' | translate) }}
-                </p>
             </div>
         </div>
 
@@ -37,21 +31,12 @@
             </div>
         </div>
 
-        <!-- Campaign Selector -->
+        <!-- Campaign (read-only) -->
         <div class="bg-white dark:bg-[#0c1427] p-[14px]">
             <span class="text-xs font-medium text-gray-500 dark:text-gray-400 block mb-[8px]">{{ 'LEAD_MANAGEMENT.CAMPAIGN' | translate }}</span>
             <div class="flex items-center gap-[8px]">
                 <i class="material-symbols-outlined !text-[20px] text-gray-400">campaign</i>
-                <select
-                    [(ngModel)]="selectedCampaignId"
-                    (ngModelChange)="onCampaignChange()"
-                    name="timelineCampaign"
-                    class="h-[30px] rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-transparent outline-0 cursor-pointer transition-all focus:border-primary-500 flex-1 min-w-0"
-                >
-                    @for (c of campaigns; track c.campaign_id) {
-                        <option [value]="c.campaign_id">{{ c.name }}</option>
-                    }
-                </select>
+                <span class="text-sm font-medium text-black dark:text-white truncate">{{ lead.campaign_name || '—' }}</span>
             </div>
         </div>
     </div>
@@ -259,8 +244,8 @@
                     @if (event.type === 'ai_summary') {
                         <div class="bg-gray-50 dark:bg-[#15203c] rounded-md p-[12px] mt-[4px]">
 
-                            <!-- State: generating -->
-                            @if (isGenerating(event)) {
+                            <!-- State: generating / pending (row exists but LLM hasn't run yet) -->
+                            @if (isGenerating(event) || isPending(event)) {
                                 <div class="flex items-center gap-[8px] text-sm text-gray-500 dark:text-gray-400">
                                     <span class="animate-spin material-symbols-outlined !text-[18px]">progress_activity</span>
                                     <span>{{ 'CALL_SUMMARY.GENERATING' | translate }}</span>
@@ -272,6 +257,14 @@
                                 <div class="flex items-center gap-[6px] text-sm text-red-500 dark:text-red-400">
                                     <i class="material-symbols-outlined !text-[16px]">error_outline</i>
                                     <span>{{ 'CALL_SUMMARY.FAILED' | translate }}</span>
+                                </div>
+                            }
+
+                            <!-- State: empty (call had nothing to summarize) -->
+                            @if (isEmpty(event)) {
+                                <div class="flex items-center gap-[6px] text-sm text-gray-500 dark:text-gray-400">
+                                    <i class="material-symbols-outlined !text-[16px]">info</i>
+                                    <span>{{ 'CALL_SUMMARY.EMPTY' | translate }}</span>
                                 </div>
                             }
 

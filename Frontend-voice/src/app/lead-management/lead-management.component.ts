@@ -323,6 +323,17 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
 
     // ── Status change ────────────────────────────────────────────────────────
 
+    onStatusPreview(status: string): void {
+        if (!this.selectedLead) return;
+        this.selectedLead = {
+            ...this.selectedLead,
+            status: { ...this.selectedLead.status, current: status },
+        };
+        if (this.callStatus) {
+            this.callStatus = { ...this.callStatus, status_label: status };
+        }
+    }
+
     onStatusChanged(payload: { leadId: string; status: string; followUpDate?: string }): void {
         if (!this.selectedLead) return;
         this.isSubmittingStatus = true;
