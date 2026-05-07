@@ -6,7 +6,6 @@ class Settings(BaseSettings):
     BASE_URL: str
     TWILIO_ACCOUNT_SID: str
     TWILIO_AUTH_TOKEN: str
-    TO_NUMBER: str
     FROM_NUMBER: str
 
     # AWS

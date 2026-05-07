@@ -32,6 +32,7 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     @Input() statusGateActive = false;
 
     @Output() statusChanged = new EventEmitter<{ leadId: string; status: string; followUpDate?: string; representativeId?: string; comment?: string }>();
+    @Output() statusPreview = new EventEmitter<string>();
     @Output() callInitiated = new EventEmitter<string>(); // lead_id
     @Output() callEnded = new EventEmitter<string | null>(); // call_id
 
@@ -162,6 +163,11 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
             this.followUpTime !== this._initialFollowUpTime ||
             this.selectedRepresentativeId !== this._initialRepresentativeId ||
             this.commentText.trim().length > 0;
+    }
+
+    onStatusSelectChange(): void {
+        this.markDirty();
+        this.statusPreview.emit(this.selectedStatus);
     }
 
     saveSettings(): void {

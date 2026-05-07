@@ -61,9 +61,6 @@
                 [lead]="selectedLead"
                 [events]="timelineEvents"
                 [callStatus]="callStatus"
-                [campaigns]="campaigns"
-                [selectedCampaignId]="selectedCampaignId"
-                (campaignChanged)="onCampaignChanged($event)"
                 (commentAdded)="onCommentAdded($event)"
             ></app-lead-timeline>
         }
@@ -71,6 +68,29 @@
 
     <!-- RIGHT PANEL: Detail / Actions -->
     <div class="lead-panel-right trezo-card bg-white dark:bg-[#0c1427] rounded-md p-[16px] md:p-[20px]">
+
+        <!-- Roll start: loading skeleton shown between startRoll() and the first status response -->
+        @if (rollService.isRollStarting()) {
+            <div
+                class="mb-[16px] rounded-md border border-primary-200 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20 p-[14px]"
+                role="status"
+                [attr.aria-label]="'LEAD_MANAGEMENT.ROLL_LOADING_ARIA' | translate"
+            >
+                <div class="flex items-center gap-[8px] mb-[8px]">
+                    <span class="material-symbols-outlined animate-spin text-primary-500 !text-[20px]">progress_activity</span>
+                    <span class="font-semibold text-primary-700 dark:text-primary-300 text-sm">
+                        {{ 'LEAD_MANAGEMENT.ROLL_LOADING' | translate }}
+                    </span>
+                </div>
+                <p class="text-xs text-primary-600 dark:text-primary-400 mb-[10px]">
+                    {{ 'LEAD_MANAGEMENT.ROLL_LOADING_HINT' | translate }}
+                </p>
+                <div class="space-y-[6px]">
+                    <div class="h-[10px] w-3/4 rounded bg-primary-200/60 dark:bg-primary-700/40 animate-pulse"></div>
+                    <div class="h-[10px] w-1/2 rounded bg-primary-200/60 dark:bg-primary-700/40 animate-pulse"></div>
+                </div>
+            </div>
+        }
 
         <!-- Roll status gate — shown when roll is paused awaiting agent confirmation -->
         @if (statusGateActive) {
@@ -110,6 +130,7 @@
             [activeCallId]="activeCallId"
             [statusGateActive]="statusGateActive"
             (statusChanged)="onStatusChanged($event)"
+            (statusPreview)="onStatusPreview($event)"
             (callInitiated)="onCallInitiated($event)"
             (callEnded)="onCallEnded($event)"
         ></app-lead-detail>
