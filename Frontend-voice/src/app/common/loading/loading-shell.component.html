@@ -1,0 +1,35 @@
+<ng-container [ngSwitch]="mode()">
+    <ng-container *ngSwitchCase="'loading'">
+        <div class="loading-shell loading-shell--busy" role="status" aria-live="polite" aria-busy="true">
+            <app-loading-spinner [label]="spinnerLabel()"></app-loading-spinner>
+        </div>
+    </ng-container>
+
+    <ng-container *ngSwitchCase="'still-working'">
+        <div class="loading-shell loading-shell--busy" role="status" aria-live="polite" aria-busy="true">
+            <app-loading-spinner [label]="spinnerLabel()"></app-loading-spinner>
+        </div>
+    </ng-container>
+
+    <ng-container *ngSwitchCase="'error'">
+        <div class="loading-shell loading-shell--error" role="alert" aria-live="assertive">
+            <p class="loading-shell__error-message">{{ 'LOADING.LOAD_FAILED' | translate }}</p>
+            <button #retryButton type="button" class="loading-shell__retry" (click)="onRetry()">
+                {{ 'LOADING.RETRY' | translate }}
+            </button>
+        </div>
+    </ng-container>
+
+    <ng-container *ngSwitchCase="'offline'">
+        <div class="loading-shell loading-shell--error" role="alert" aria-live="assertive">
+            <p class="loading-shell__error-message">{{ 'LOADING.OFFLINE' | translate }}</p>
+            <button #retryButton type="button" class="loading-shell__retry" (click)="onRetry()">
+                {{ 'LOADING.RETRY' | translate }}
+            </button>
+        </div>
+    </ng-container>
+
+    <ng-container *ngSwitchDefault>
+        <ng-content></ng-content>
+    </ng-container>
+</ng-container>

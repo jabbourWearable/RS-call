@@ -552,5 +552,12 @@
         "GENERATING": "Generating summary…",
         "FAILED": "Summary generation failed.",
         "LEGACY": "AI Summary"
+    },
+    "LOADING": {
+        "LOADING": "Loading…",
+        "STILL_WORKING": "Still working…",
+        "LOAD_FAILED": "We couldn't load this tab.",
+        "RETRY": "Retry",
+        "OFFLINE": "You appear to be offline."
     }
 }

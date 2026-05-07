@@ -1,0 +1,7 @@
+<div class="loading-spinner" [class.loading-spinner--sm]="size === 'sm'" [class.loading-spinner--md]="size === 'md'" [class.loading-spinner--lg]="size === 'lg'">
+    <svg class="loading-spinner__svg" viewBox="0 0 50 50" aria-hidden="true">
+        <circle class="loading-spinner__track" cx="25" cy="25" r="20" fill="none" />
+        <circle class="loading-spinner__path" cx="25" cy="25" r="20" fill="none" />
+    </svg>
+    <span class="loading-spinner__label">{{ label | translate }}</span>
+</div>
