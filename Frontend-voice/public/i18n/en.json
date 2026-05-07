@@ -561,5 +561,12 @@
         "FAILED": "Summary generation failed.",
         "EMPTY": "Not enough content to summarize.",
         "LEGACY": "AI Summary"
+    },
+    "LOADING": {
+        "LOADING": "Loading…",
+        "STILL_WORKING": "Still working…",
+        "LOAD_FAILED": "We couldn't load this tab.",
+        "RETRY": "Retry",
+        "OFFLINE": "You appear to be offline."
     }
 }

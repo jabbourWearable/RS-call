@@ -1,0 +1,53 @@
+:host {
+    display: flex;
+}
+
+.loading-spinner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: inherit;
+
+    &__svg {
+        animation: loading-spinner-rotate 1s linear infinite;
+        width: 40px;
+        height: 40px;
+    }
+
+    &__track {
+        stroke: rgba(107, 91, 255, 0.15);
+        stroke-width: 4;
+    }
+
+    &__path {
+        stroke: #6B5BFF;
+        stroke-width: 4;
+        stroke-linecap: round;
+        stroke-dasharray: 90 150;
+        stroke-dashoffset: 0;
+        transform-origin: center;
+        animation: loading-spinner-dash 1.4s ease-in-out infinite;
+    }
+
+    &--sm &__svg { width: 24px; height: 24px; }
+    &--lg &__svg { width: 56px; height: 56px; }
+
+    &__label {
+        font-size: 14px;
+        line-height: 1.2;
+        text-align: center;
+    }
+}
+
+@keyframes loading-spinner-rotate {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}
+
+@keyframes loading-spinner-dash {
+    0%   { stroke-dasharray: 1 200;   stroke-dashoffset: 0; }
+    50%  { stroke-dasharray: 100 150; stroke-dashoffset: -40; }
+    100% { stroke-dasharray: 100 150; stroke-dashoffset: -120; }
+}

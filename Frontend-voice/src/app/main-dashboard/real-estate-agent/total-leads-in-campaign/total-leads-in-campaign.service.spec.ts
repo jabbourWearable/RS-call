@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TotalRevenueService } from './total-revenue.service';
+import { TotalRevenueService } from './total-leads-in-campaign.service';
 
 describe('TotalRevenueService', () => {
   let service: TotalRevenueService;
