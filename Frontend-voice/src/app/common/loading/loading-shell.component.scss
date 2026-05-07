@@ -1,0 +1,52 @@
+:host {
+    display: block;
+    width: 100%;
+}
+
+.loading-shell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+    padding: 32px 16px;
+
+    &--busy {
+        flex-direction: column;
+    }
+
+    &--error {
+        flex-direction: column;
+        gap: 12px;
+        text-align: center;
+    }
+
+    &__error-message {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.4;
+        max-width: 480px;
+    }
+
+    &__retry {
+        appearance: none;
+        cursor: pointer;
+        border: 1px solid #6B5BFF;
+        background: transparent;
+        color: #6B5BFF;
+        font: inherit;
+        padding: 8px 20px;
+        border-radius: 6px;
+        transition: background-color 0.15s ease, color 0.15s ease;
+
+        &:hover,
+        &:focus-visible {
+            background: #6B5BFF;
+            color: #fff;
+            outline: none;
+        }
+
+        &:focus-visible {
+            box-shadow: 0 0 0 3px rgba(107, 91, 255, 0.35);
+        }
+    }
+}
