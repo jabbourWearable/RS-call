@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
-import { KeypadKey, LeadManagementItem, PerformanceStats, Representative } from '../lead-management.models';
+import { LeadManagementItem, PerformanceStats, Representative } from '../lead-management.models';
 import { TwilioVoiceService } from '../twilio-voice.service';
 
 const STATUS_I18N: Record<string, string> = {
@@ -43,9 +43,6 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     // Call controls state
     isCallActive = false;
     isMuted = false;
-    isPaused = false;
-    showKeypad = false;
-    keypadKeys: KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
 
     // Form state
     selectedStatus = '';
@@ -75,8 +72,6 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
                 // The call was disconnected (either by remote party or backend)
                 this.isCallActive = false;
                 this.isMuted = false;
-                this.isPaused = false;
-                this.showKeypad = false;
             }
         });
     }
@@ -100,8 +95,6 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
             this.commentText = '';
             this.isCallActive = false;
             this.isMuted = false;
-            this.isPaused = false;
-            this.showKeypad = false;
             this.hasUnsavedChanges = false;
             this.isSaving = false;
 
@@ -133,25 +126,11 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
         this.callEnded.emit(this.activeCallId);
         this.isCallActive = false;
         this.isMuted = false;
-        this.isPaused = false;
-        this.showKeypad = false;
     }
 
     toggleMute(): void {
         this.isMuted = !this.isMuted;
         this.twilioService.setMute(this.isMuted);
-    }
-
-    togglePause(): void {
-        this.isPaused = !this.isPaused;
-    }
-
-    toggleKeypad(): void {
-        this.showKeypad = !this.showKeypad;
-    }
-
-    pressKey(key: KeypadKey): void {
-        this.twilioService.sendDigits(key);
     }
 
     // ── Status ───────────────────────────────────────────────────────────────
