@@ -154,47 +154,6 @@
                     >
                         <i class="material-symbols-outlined !text-[20px]">{{ isMuted ? 'mic_off' : 'mic' }}</i>
                     </button>
-                    <!-- Pause -->
-                    <button
-                        type="button"
-                        (click)="togglePause()"
-                        class="w-[44px] h-[44px] rounded-md flex items-center justify-center transition-all border"
-                        [class.border-amber-300]="isPaused"
-                        [class.bg-amber-50]="isPaused"
-                        [class.text-amber-600]="isPaused"
-                        [class.border-gray-200]="!isPaused"
-                        [class.text-gray-500]="!isPaused"
-                        [class.hover:bg-gray-50]="!isPaused"
-                        [class.dark:border-gray-600]="!isPaused"
-                        [class.dark:hover:bg-gray-800]="!isPaused"
-                    >
-                        <i class="material-symbols-outlined !text-[20px]">{{ isPaused ? 'play_arrow' : 'pause' }}</i>
-                    </button>
-                    <!-- Keypad -->
-                    <div class="relative">
-                        <button
-                            type="button"
-                            (click)="toggleKeypad()"
-                            class="w-[44px] h-[44px] rounded-md flex items-center justify-center transition-all border border-gray-200 text-gray-500 hover:bg-gray-50 dark:border-gray-600 dark:hover:bg-gray-800"
-                        >
-                            <i class="material-symbols-outlined !text-[20px]">dialpad</i>
-                        </button>
-                        @if (showKeypad) {
-                            <div class="absolute top-[50px] ltr:right-0 rtl:left-0 z-10 bg-white dark:bg-[#0c1427] border border-gray-200 dark:border-[#172036] rounded-lg shadow-lg p-[12px] w-[180px]">
-                                <div class="grid grid-cols-3 gap-[6px]">
-                                    @for (key of keypadKeys; track key) {
-                                        <button
-                                            type="button"
-                                            (click)="pressKey(key)"
-                                            class="h-[40px] rounded-md bg-gray-50 dark:bg-[#15203c] text-black dark:text-white font-semibold text-lg hover:bg-gray-100 dark:hover:bg-[#1a2847] transition-all"
-                                        >
-                                            {{ key }}
-                                        </button>
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
                 </div>
             </div>
 
