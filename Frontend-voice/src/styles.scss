@@ -307,7 +307,7 @@ button {
 
 /** Header */
 .header-area {
-    @apply left-[15px] right-[15px] md:left-[25px] md:right-[25px] ltr:xl:left-[285px] rtl:xl:right-[285px];
+    @apply left-[15px] right-[15px] md:left-[15px] md:right-[15px] ltr:xl:left-[275px] rtl:xl:right-[275px];
 
     .hide-sidebar-toggle {
         &.active {
@@ -392,8 +392,8 @@ button {
 
 /** Main Content */
 .main-content {
-    @apply pt-[143px] px-[15px] md:pt-[95px] md:pl-[25px] md:pr-[25px] ltr:xl:pl-[285px] rtl:xl:pr-[285px];
-
+    @apply pt-[15px] px-[15px] md:pt-[80px] md:pl-[15px] md:pr-[15px] ltr:xl:pl-[275px] rtl:xl:pr-[275px];
+    
     &.active {
         @apply ltr:pl-[15px] md:ltr:pl-[25px] rtl:pr-[15px] md:rtl:pr-[25px];
     }
