@@ -213,9 +213,10 @@ async def sign_in(
         key="refresh_token",
         value=result["refresh_token"],
         httponly=True,
-        secure=False,       # True in production (HTTPS only)
-        samesite="lax",
+        secure=True,
+        samesite="none",
         max_age=7 * 24 * 60 * 60,  # 7 days
+        path="/",
     )
     return result
 
@@ -234,9 +235,10 @@ async def register(
         key="refresh_token",
         value=result["refresh_token"],
         httponly=True,
-        secure=False,       # True in production (HTTPS only)
-        samesite="lax",
+        secure=True,
+        samesite="none",
         max_age=7 * 24 * 60 * 60,
+        path="/",
     )
     return result
 
@@ -258,9 +260,10 @@ async def refresh_token(
         key="refresh_token",
         value=result["refresh_token"],
         httponly=True,
-        secure=False,       # True in production (HTTPS only)
-        samesite="lax",
+        secure=True,
+        samesite="none",
         max_age=7 * 24 * 60 * 60,
+        path="/",
     )
     # Return new access_token in body → frontend updates localStorage
     return result
@@ -273,8 +276,14 @@ async def sign_out(
     current_user: User = Depends(get_current_user),
 ):
     result = await service.sign_out(db=db, current_user=current_user)
-    # Clear only the refresh_token cookie
-    response.delete_cookie("refresh_token")
+    # Clear only the refresh_token cookie (must match attributes used when setting it)
+    response.delete_cookie(
+        key="refresh_token",
+        path="/",
+        secure=True,
+        samesite="none",
+        httponly=True,
+    )
     return result
 
 
