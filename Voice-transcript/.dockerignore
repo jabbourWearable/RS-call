@@ -1,0 +1,39 @@
+# Secrets — never copy local env into the image. AWS will inject them at runtime.
+.env
+.env.*
+*.pem
+
+# Local virtualenv and Python caches
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE / OS junk
+.vscode/
+.idea/
+.DS_Store
+
+# Git metadata is huge and unnecessary inside the image
+.git/
+.gitignore
+
+# Docs, tests, examples — not needed at runtime
+README.md
+CLAUDE.md
+Examples/
+specs/
+tests/
+scripts/
+resources/
+
+# Local SQLite / dumps if any
+*.sqlite
+*.db
+*.log
