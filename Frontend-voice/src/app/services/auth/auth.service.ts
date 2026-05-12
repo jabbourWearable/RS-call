@@ -1,7 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap, catchError, throwError, switchMap } from 'rxjs';
+import { Observable, Subject, tap, catchError, throwError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
@@ -26,6 +26,14 @@ export class AuthService {
 
     /** True if we have a stored access token */
     readonly isLoggedIn = computed(() => !!this.getAccessToken());
+
+    // Flips to true once /auth/refresh fails — the interceptor checks this to
+    // avoid firing another refresh on every subsequent 401, and pollers listen
+    // to signedOut$ to stop their recurring requests.
+    private _authDead = false;
+    private readonly _signedOut$ = new Subject<void>();
+    readonly signedOut$ = this._signedOut$.asObservable();
+    isAuthDead(): boolean { return this._authDead; }
 
     // ─── Constructor ─────────────────────────────────────────────────────────────
 
@@ -73,7 +81,9 @@ export class AuthService {
                     localStorage.setItem(this.ACCESS_TOKEN_KEY, res.access_token);
                 }),
                 catchError((err) => {
-                    // Refresh failed – force sign out
+                    // Refresh failed – force sign out and mark auth dead so
+                    // the interceptor stops firing fresh /auth/refresh attempts.
+                    this._authDead = true;
                     this.clearSession();
                     this.router.navigate(['/authentication/sign-in']);
                     return throwError(() => err);
@@ -110,6 +120,9 @@ export class AuthService {
     // ─── Private Helpers ─────────────────────────────────────────────────────────
 
     private handleAuthSuccess(res: AuthResponse): void {
+        // Re-arm auth: a successful sign-in clears any prior dead-auth flag.
+        this._authDead = false;
+
         // Store access_token in localStorage only
         // refresh_token is set as httpOnly cookie by the backend — never touches JS
         localStorage.setItem(this.ACCESS_TOKEN_KEY, res.access_token);
@@ -141,6 +154,9 @@ export class AuthService {
         localStorage.removeItem(this.ACCESS_TOKEN_KEY);
         localStorage.removeItem(this.USER_KEY);
         this._currentUser.set(null);
+        // Notify long-running subscribers (notification poll, roll poll, …) to
+        // stop hitting the backend with requests that will only 401.
+        this._signedOut$.next();
     }
 
     private loadUserFromStorage(): CurrentUser | null {

@@ -12,6 +12,12 @@ export const authGuard: CanActivateFn = () => {
         return true;
     }
 
+    // Refresh already failed once this session — don't fire another
+    // /auth/refresh on every guarded navigation; just bounce to sign-in.
+    if (authService.isAuthDead()) {
+        return of(router.createUrlTree(['/authentication/sign-in']));
+    }
+
     // No access token in localStorage. Before giving up, try a silent
     // refresh using the HttpOnly refresh-token cookie. This covers hard
     // reloads, new tabs, and any case where the access token was cleared

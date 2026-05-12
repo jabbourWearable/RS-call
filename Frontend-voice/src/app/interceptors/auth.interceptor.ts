@@ -23,7 +23,11 @@ export const authInterceptor: HttpInterceptorFn = (
 
     return next(authReq).pipe(
         catchError((error: HttpErrorResponse) => {
-            if (error.status === 401 && !req.url.includes('/auth/refresh')) {
+            if (
+                error.status === 401 &&
+                !req.url.includes('/auth/refresh') &&
+                !authService.isAuthDead()
+            ) {
                 if (!inFlightRefresh$) {
                     inFlightRefresh$ = authService.refreshToken().pipe(
                         shareReplay({ bufferSize: 1, refCount: false }),

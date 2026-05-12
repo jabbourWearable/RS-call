@@ -5,6 +5,7 @@ import { switchMap, catchError } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { PageVisibilityService } from '../browser/page-visibility.service';
+import { AuthService } from '../auth/auth.service';
 
 export interface InboundNotificationItem {
     notification_id: string;
@@ -39,6 +40,7 @@ export class InboundNotificationsService implements OnDestroy {
 
     private pollSub: Subscription | null = null;
     private visibilitySub: Subscription | null = null;
+    private signedOutSub: Subscription | null = null;
 
     private readonly _items = signal<InboundNotificationItem[]>([]);
     private readonly _unreadCount = signal<number>(0);
@@ -50,25 +52,31 @@ export class InboundNotificationsService implements OnDestroy {
     constructor(
         private http: HttpClient,
         private pageVisibility: PageVisibilityService,
+        private auth: AuthService,
     ) {}
 
     refresh(): Observable<InboundNotificationsResponse> {
         return this.http
             .get<InboundNotificationsResponse>(
-                `${environment.apiUrl}/calls/inbound-notifications?limit=50`,
+                `${environment.apiUrl}/calls/inbound-notifications?limit=10`,
                 { withCredentials: true }
             );
     }
 
     start(): void {
         if (this.pollSub) return;
+        if (this.auth.isAuthDead()) return;
+
+        // Stop polling the moment auth dies — no point hitting an endpoint
+        // that will only return 401 until the user signs back in.
+        this.signedOutSub ??= this.auth.signedOut$.subscribe(() => this.stop());
 
         // Fire once immediately so the bell reflects truth on page load.
         this.refresh().pipe(catchError(() => of(null))).subscribe((res) => {
             if (res) this.applyResponse(res);
         });
 
-        this.pollSub = interval(15000)
+        this.pollSub = interval(180000)
             .pipe(
                 switchMap(() =>
                     this.pageVisibility.isVisible()
@@ -92,6 +100,8 @@ export class InboundNotificationsService implements OnDestroy {
         this.pollSub = null;
         this.visibilitySub?.unsubscribe();
         this.visibilitySub = null;
+        this.signedOutSub?.unsubscribe();
+        this.signedOutSub = null;
     }
 
     markRead(notificationId: string): Observable<any> {

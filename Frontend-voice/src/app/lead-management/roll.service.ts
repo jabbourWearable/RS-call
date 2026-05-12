@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Observable, Subject, combineLatest, map, take, takeUntil } from 'rxjs';
 import { LeadManagementService } from '../services/lead-management/lead-management.service';
 import { PageVisibilityService } from '../services/browser/page-visibility.service';
+import { AuthService } from '../services/auth/auth.service';
 import { TwilioVoiceService } from './twilio-voice.service';
 import { RollStats } from './lead-management.models';
 
@@ -68,7 +69,14 @@ export class RollService implements OnDestroy {
         private lmService: LeadManagementService,
         private twilioService: TwilioVoiceService,
         private pageVisibility: PageVisibilityService,
-    ) {}
+        private auth: AuthService,
+    ) {
+        // When auth dies (refresh 401) wipe local roll state and stop the timer
+        // so the 9s poll doesn't keep hitting an endpoint that can only 401.
+        this.auth.signedOut$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.resetAll());
+    }
 
     // ── Sync state from server (called on page load / campaign switch) ────────
 
