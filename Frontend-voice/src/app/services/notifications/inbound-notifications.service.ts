@@ -1,11 +1,13 @@
 import { Injectable, signal, computed, OnDestroy } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subscription, interval, of } from 'rxjs';
-import { switchMap, catchError } from 'rxjs';
+import { switchMap, catchError, filter, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { PageVisibilityService } from '../browser/page-visibility.service';
 import { AuthService } from '../auth/auth.service';
+import { LiveEventsService } from '../live-events/live-events.service';
+import { InboundCallNotificationEvent } from '../live-events/live-events.models';
 
 export interface InboundNotificationItem {
     notification_id: string;
@@ -41,6 +43,12 @@ export class InboundNotificationsService implements OnDestroy {
     private pollSub: Subscription | null = null;
     private visibilitySub: Subscription | null = null;
     private signedOutSub: Subscription | null = null;
+    private liveSub: Subscription | null = null;
+
+    // Set of notification_ids already rendered this session. Intersection of
+    // the live SSE channel and the 3-min backstop poll dedups against this.
+    // See specs/020-redis-integration/research.md R6.
+    private readonly renderedIds = new Set<string>();
 
     private readonly _items = signal<InboundNotificationItem[]>([]);
     private readonly _unreadCount = signal<number>(0);
@@ -53,6 +61,7 @@ export class InboundNotificationsService implements OnDestroy {
         private http: HttpClient,
         private pageVisibility: PageVisibilityService,
         private auth: AuthService,
+        private liveEvents: LiveEventsService,
     ) {}
 
     refresh(): Observable<InboundNotificationsResponse> {
@@ -60,7 +69,8 @@ export class InboundNotificationsService implements OnDestroy {
             .get<InboundNotificationsResponse>(
                 `${environment.apiUrl}/calls/inbound-notifications?limit=10`,
                 { withCredentials: true }
-            );
+            )
+            .pipe(tap((res) => this.applyResponse(res)));
     }
 
     start(): void {
@@ -93,6 +103,25 @@ export class InboundNotificationsService implements OnDestroy {
                 if (res) this.applyResponse(res);
             });
         });
+
+        // Subscribe to the live channel. On any inbound.call.notification we
+        // have not yet rendered, re-fetch the canonical list (user-scoped) so
+        // the panel updates within seconds rather than 3 minutes.
+        this.liveSub = this.liveEvents.events$
+            .pipe(
+                filter((ev): ev is InboundCallNotificationEvent => ev.type === 'inbound.call.notification'),
+            )
+            .subscribe((ev) => {
+                if (this.renderedIds.has(ev.notification_id)) return;
+                // We don't know if THIS user got a row (org-scoped channel);
+                // the canonical /inbound-notifications endpoint is user-scoped,
+                // so a refresh is the source of truth.
+                this.refresh()
+                    .pipe(catchError(() => of(null)))
+                    .subscribe((res) => {
+                        if (res) this.applyResponse(res);
+                    });
+            });
     }
 
     stop(): void {
@@ -102,6 +131,9 @@ export class InboundNotificationsService implements OnDestroy {
         this.visibilitySub = null;
         this.signedOutSub?.unsubscribe();
         this.signedOutSub = null;
+        this.liveSub?.unsubscribe();
+        this.liveSub = null;
+        this.renderedIds.clear();
     }
 
     markRead(notificationId: string): Observable<any> {
@@ -146,6 +178,11 @@ export class InboundNotificationsService implements OnDestroy {
     private applyResponse(res: InboundNotificationsResponse): void {
         this._items.set(res.items);
         this._unreadCount.set(res.unread_count);
+        // Track every rendered notification_id so a subsequent live event for
+        // the same row is treated as already-seen.
+        for (const item of res.items) {
+            this.renderedIds.add(item.notification_id);
+        }
     }
 
     ngOnDestroy(): void {

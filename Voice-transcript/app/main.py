@@ -1,16 +1,29 @@
 import uvicorn
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.openapi.utils import get_openapi
 import os
 
-from app.api.v1 import calls, auth, campaigns, leads, lead_management, calls_test, dashboard, contacts, org_phone_numbers, billing
+from app.api.v1 import calls, auth, campaigns, leads, lead_management, calls_test, dashboard, contacts, org_phone_numbers, billing, events
+from app.integrations.redis_client import init_redis_clients, close_redis_clients
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: connect Redis + arq pool. Never raises; degraded mode is allowed.
+    await init_redis_clients()
+    yield
+    # Shutdown: close both pools cleanly.
+    await close_redis_clients()
+
 
 app = FastAPI(
     title="Kolligent - Voice Intelligence",
     description="S3 Upload, AWS Transcribe, and PostgreSQL Storage",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 
@@ -86,6 +99,7 @@ app.include_router(dashboard.router,       prefix="/api/v1")
 app.include_router(contacts.router,        prefix="/api/v1")
 app.include_router(org_phone_numbers.router, prefix="/api/v1")
 app.include_router(billing.router,           prefix="/api/v1")
+app.include_router(events.router,            prefix="/api/v1")
 
 
 # ── Root ──────────────────────────────────────────────────────────

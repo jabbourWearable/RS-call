@@ -1,10 +1,12 @@
 import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
-import { forkJoin, Subject, takeUntil } from 'rxjs';
+import { filter, forkJoin, Subject, takeUntil } from 'rxjs';
 import { LeadListComponent } from './lead-list/lead-list.component';
 import { LeadTimelineComponent } from './lead-timeline/lead-timeline.component';
 import { LeadDetailComponent } from './lead-detail/lead-detail.component';
+import { LiveEventsService } from '../services/live-events/live-events.service';
+import { LiveCallEvent } from '../services/live-events/live-events.models';
 
 import {
     CampaignOption,
@@ -58,6 +60,27 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     callStatus: CallStatusInfo | null = null;
     activeCallId: string | null = null;
 
+    /**
+     * Live processing status surfaced to the lead-timeline as a small
+     * non-disruptive pill — set from SSE events on the per-org channel.
+     * Tracked per call_id so concurrent calls don't clobber each other; the
+     * timeline derives a single visible status from this map.
+     */
+    liveCallStatus: Record<string, 'transcribing' | 'summarizing'> = {};
+
+    /** True while any call in the user's org is mid-transcribe or mid-summarize. */
+    get liveProcessingActive(): boolean {
+        return Object.keys(this.liveCallStatus).length > 0;
+    }
+
+    /** 'summarizing' takes precedence — it's the later phase. */
+    get liveProcessingPhase(): 'transcribing' | 'summarizing' | null {
+        const values = Object.values(this.liveCallStatus);
+        if (values.includes('summarizing')) return 'summarizing';
+        if (values.includes('transcribing')) return 'transcribing';
+        return null;
+    }
+
     // ── Loading / error ──────────────────────────────────────────────────────
     isLoadingLeads   = false;
     isLoadingTimeline = false;
@@ -86,11 +109,57 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         private campaignService: CampaignService,
         public rollService: RollService,
         public twilioService: TwilioVoiceService,
+        private liveEvents: LiveEventsService,
     ) {}
 
     ngOnInit(): void {
         this.loadInitialData();
         this.subscribeToRoll();
+        this.subscribeToLiveEvents();
+    }
+
+    /**
+     * Live updates from the per-org SSE channel.
+     *
+     *   transcription.started / .completed → mark this call_id as
+     *     'transcribing' so the timeline shows a pill on the matching
+     *     call_ended event.
+     *   summary.started → flip the pill to 'summarizing'.
+     *   summary.completed → clear the pill AND silently refresh the timeline
+     *     so the final AI summary event appears in place.
+     *
+     * Silent refresh = no isLoadingTimeline flip, so the timeline does not
+     * blank out under a spinner overlay.
+     */
+    private subscribeToLiveEvents(): void {
+        this.liveEvents.events$
+            .pipe(
+                filter((ev): ev is LiveCallEvent => ev.type.startsWith('call.')),
+                takeUntil(this.destroy$),
+            )
+            .subscribe((ev) => {
+                const callId = (ev as { call_id?: string }).call_id;
+                if (!callId) return;
+
+                switch (ev.type) {
+                    case 'call.transcription.started':
+                    case 'call.transcription.completed':
+                        this.liveCallStatus = { ...this.liveCallStatus, [callId]: 'transcribing' };
+                        break;
+                    case 'call.summary.started':
+                        this.liveCallStatus = { ...this.liveCallStatus, [callId]: 'summarizing' };
+                        break;
+                    case 'call.summary.completed': {
+                        const next = { ...this.liveCallStatus };
+                        delete next[callId];
+                        this.liveCallStatus = next;
+                        if (this.selectedLead) {
+                            this.loadTimeline(this.selectedLead.lead_id, { silent: true });
+                        }
+                        break;
+                    }
+                }
+            });
     }
 
     ngOnDestroy(): void {
@@ -223,8 +292,13 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
             });
     }
 
-    private loadTimeline(leadId: string): void {
-        this.isLoadingTimeline = true;
+    private loadTimeline(leadId: string, options: { silent?: boolean } = {}): void {
+        // Silent mode: skip the spinner overlay so live-event-triggered refreshes
+        // don't make the timeline blank out. The user only sees the new data
+        // patch in once the request resolves.
+        if (!options.silent) {
+            this.isLoadingTimeline = true;
+        }
         this.timelineError = '';
         this.lmService.getFullTimeline(leadId)
             .pipe(takeUntil(this.destroy$))

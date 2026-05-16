@@ -562,6 +562,10 @@
         "EMPTY": "Not enough content to summarize.",
         "LEGACY": "AI Summary"
     },
+    "CALL_PROCESSING": {
+        "TRANSCRIBING": "Transcribing call…",
+        "SUMMARIZING": "Generating AI summary…"
+    },
     "LOADING": {
         "LOADING": "Loading…",
         "STILL_WORKING": "Still working…",

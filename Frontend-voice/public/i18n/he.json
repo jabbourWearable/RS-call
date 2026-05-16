@@ -565,6 +565,10 @@
         "EMPTY": "אין מספיק תוכן בשיחה כדי להפיק סיכום.",
         "LEGACY": "סיכום AI"
     },
+    "CALL_PROCESSING": {
+        "TRANSCRIBING": "מתמלל שיחה…",
+        "SUMMARIZING": "מייצר סיכום AI…"
+    },
     "LOADING": {
         "LOADING": "טוען…",
         "STILL_WORKING": "עדיין מעבד…",

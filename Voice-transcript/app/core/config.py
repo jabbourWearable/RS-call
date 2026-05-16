@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     # and similar dev-only leniencies.
     ENV: str = "dev"
 
+    # Redis (feature 020-redis-integration, Phase 1)
+    # DB 0 for pub/sub + transient app state; DB 1 for the arq job queue.
+    REDIS_URL: str = "redis://localhost:6379/0"
+    ARQ_REDIS_URL: str = "redis://localhost:6379/1"
+
     class Config:
         env_file = ".env"
         extra = "ignore"
