@@ -21,7 +21,12 @@ from app.database import get_session
 from app.core.dependencies import get_current_user
 from app.core.config import settings
 from app.core.twilio_signature import verify_twilio_signature
+from app.integrations import redis_client
 from app.models.base import User, Call, InboundCallNotification, UnknownInbound
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/calls", tags=["Calls"])
 
@@ -331,14 +336,40 @@ async def inbound_voice(
     call_sid = form_dict.get("CallSid")
     to_phone = form_dict.get("To") or ""
     from_phone = form_dict.get("From") or ""
+    started_at = datetime.utcnow()
     if call_sid:
-        background_tasks.add_task(
-            process_inbound_background,
-            call_sid=call_sid,
-            to_phone=to_phone,
-            from_phone=from_phone,
-            started_at=datetime.utcnow(),
-        )
+        # Primary: durable arq enqueue; idempotent via _job_id keyed on CallSid.
+        # Fallback: in-process BackgroundTask when Redis is unavailable.
+        enqueued = False
+        if redis_client.arq_pool is not None:
+            try:
+                await redis_client.arq_pool.enqueue_job(
+                    "process_inbound_call",
+                    call_sid,
+                    to_phone,
+                    from_phone,
+                    started_at.isoformat(),
+                    _job_id=f"process_inbound_call:{call_sid}",
+                )
+                enqueued = True
+                logger.info("inbound_enqueued call_sid=%s", call_sid)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "inbound_enqueue_failed call_sid=%s error=%s fallback=background_tasks",
+                    call_sid, exc,
+                )
+        if not enqueued:
+            logger.warning(
+                "inbound_redis_unavailable call_sid=%s fallback=background_tasks",
+                call_sid,
+            )
+            background_tasks.add_task(
+                process_inbound_background,
+                call_sid=call_sid,
+                to_phone=to_phone,
+                from_phone=from_phone,
+                started_at=started_at,
+            )
 
     return Response(content=twiml, media_type="application/xml")
 
@@ -567,14 +598,39 @@ async def recording_webhook(
         call_id=call_id,
     )
 
-    # ── Launch background task if transcription job was started ───
+    # ── Launch durable transcription job ──────────────────────────
+    # Primary path: enqueue on arq so it survives an API process restart.
+    # Fallback path: in-process BackgroundTask when Redis is unavailable —
+    # preserves today's behavior (FR-014).
     if result.get("transcription_job") and result.get("call_id"):
-        background_tasks.add_task(
-            TranscribeService.process_transcript_background,
-            call_id=result["call_id"],
-            job_name=result["transcription_job"],
-        )
-        print(f"🚀 Background task launched for call_id={result['call_id']}")
+        call_id = result["call_id"]
+        job_name = result["transcription_job"]
+        enqueued = False
+        if redis_client.arq_pool is not None:
+            try:
+                await redis_client.arq_pool.enqueue_job(
+                    "transcribe_call",
+                    call_id,
+                    job_name,
+                    _job_id=f"transcribe_call:{call_id}",
+                )
+                enqueued = True
+                logger.info("transcribe_enqueued call_id=%s job=%s", call_id, job_name)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "transcribe_enqueue_failed call_id=%s error=%s fallback=background_tasks",
+                    call_id, exc,
+                )
+        if not enqueued:
+            logger.warning(
+                "transcribe_redis_unavailable call_id=%s fallback=background_tasks",
+                call_id,
+            )
+            background_tasks.add_task(
+                TranscribeService.process_transcript_background,
+                call_id=call_id,
+                job_name=job_name,
+            )
 
     return result
 

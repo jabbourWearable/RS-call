@@ -80,15 +80,20 @@ class TranscribeClient:
                 res = await client.get(url)
                 data = res.json()
 
-            results = data.get("results", {})
-            plain_text = results["transcripts"][0]["transcript"]
+            results = data.get("results") or {}
+            transcripts_list = results.get("transcripts") or []
+            plain_text = (transcripts_list[0].get("transcript") if transcripts_list else "") or ""
 
-            speaker_labels = results.get("speaker_labels", {})
+            # AWS may emit `"speaker_labels": null` (key present, value None)
+            # when no diarization was produced — `dict.get(k, {})` would return
+            # None in that case, so coerce with `or {}`.
+            speaker_labels = results.get("speaker_labels") or {}
+            segments_raw = speaker_labels.get("segments") or []
             print(f"🔍 Speaker labels found: {bool(speaker_labels)}")
-            print(f"🔍 Segments count: {len(speaker_labels.get('segments', []))}")
+            print(f"🔍 Segments count: {len(segments_raw)}")
 
             # ── No speaker labels → return plain text only ────────────
-            if not speaker_labels or not speaker_labels.get("segments"):
+            if not segments_raw:
                 print("⚠️ No speaker diarization — returning plain text only")
                 return {
                     "plain_text": plain_text,
@@ -98,9 +103,11 @@ class TranscribeClient:
 
             # ── Build word → speaker map ──────────────────────────────
             word_speaker_map = {}
-            for segment in speaker_labels.get("segments", []):
-                speaker = segment["speaker_label"]
-                for item in segment.get("items", []):
+            for segment in segments_raw:
+                speaker = segment.get("speaker_label")
+                if not speaker:
+                    continue
+                for item in segment.get("items") or []:
                     start = item.get("start_time")
                     if start:
                         word_speaker_map[start] = speaker
@@ -110,14 +117,18 @@ class TranscribeClient:
             current_speaker = None
             current_words = []
 
-            for item in results.get("items", []):
-                if item["type"] == "punctuation":
-                    if current_words:
-                        current_words[-1] += item["alternatives"][0]["content"]
+            for item in results.get("items") or []:
+                if item.get("type") == "punctuation":
+                    alts = item.get("alternatives") or [{}]
+                    if current_words and alts:
+                        current_words[-1] += alts[0].get("content", "")
                     continue
 
                 start_time = item.get("start_time")
-                word = item["alternatives"][0]["content"]
+                alts = item.get("alternatives") or [{}]
+                word = alts[0].get("content", "") if alts else ""
+                if not word:
+                    continue
                 speaker = word_speaker_map.get(start_time, current_speaker)
 
                 if speaker != current_speaker:

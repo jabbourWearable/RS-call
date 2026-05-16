@@ -65,3 +65,5 @@ yarn-error.log*
 # Call data / examples (contains real customer PII)
 analys-promt/
 Voice-transcript/Examples/
+
+redis-plan/

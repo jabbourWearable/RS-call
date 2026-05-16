@@ -163,6 +163,22 @@
         </div>
     </div>
 
+    <!-- Live AI-pipeline phase pill (transcribing / summarizing).
+         Inline, non-disruptive; appears only while the SSE channel reports
+         active processing for any call in the org. -->
+    @if (liveProcessingPhase) {
+        <div class="flex items-center gap-[8px] mb-[12px] px-[12px] py-[8px] rounded-md bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/40">
+            <span class="animate-spin material-symbols-outlined !text-[16px] text-purple-500">progress_activity</span>
+            <span class="text-xs font-medium text-purple-700 dark:text-purple-300">
+                @if (liveProcessingPhase === 'transcribing') {
+                    {{ 'CALL_PROCESSING.TRANSCRIBING' | translate }}
+                } @else {
+                    {{ 'CALL_PROCESSING.SUMMARIZING' | translate }}
+                }
+            </span>
+        </div>
+    }
+
     <!-- Timeline -->
     <div class="timeline-scroll overflow-y-auto ltr:pr-[8px] rtl:pl-[8px]">
         @for (event of events; track trackByEvent($index, event)) {

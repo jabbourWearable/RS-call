@@ -17,6 +17,12 @@ export class LeadTimelineComponent implements OnChanges {
     @Input() lead: LeadManagementItem | null = null;
     @Input() events: TimelineEvent[] = [];
     @Input() callStatus: CallStatusInfo | null = null;
+    /**
+     * Live AI-pipeline phase, fed by the parent from the SSE channel.
+     * Renders as a small inline pill at the top of the timeline so the
+     * agent sees "transcribing… → summarizing…" without a full reload.
+     */
+    @Input() liveProcessingPhase: 'transcribing' | 'summarizing' | null = null;
 
     @Output() commentAdded = new EventEmitter<string>();
 

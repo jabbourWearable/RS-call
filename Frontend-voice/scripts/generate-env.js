@@ -34,6 +34,7 @@ export const environment = {
     logLevel: 'error' as const,
     campaignSecondaryFieldsEnabled: false,
     adminWhatsAppNumber: '${adminWhatsAppNumber}',
+    eventsStreamPath: '/events/stream',
 };
 `;
 

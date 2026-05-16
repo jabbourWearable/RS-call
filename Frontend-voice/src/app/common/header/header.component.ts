@@ -9,6 +9,7 @@ import {
     InboundNotificationItem,
     InboundNotificationsService,
 } from '../../services/notifications/inbound-notifications.service';
+import { LiveEventsService } from '../../services/live-events/live-events.service';
 import { OrgDatePipe } from '../../services/timezone/org-date.pipe';
 
 @Component({
@@ -52,7 +53,8 @@ export class HeaderComponent {
         private translate: TranslateService,
         private authService: AuthService,
         private router: Router,
-        private inboundNotifs: InboundNotificationsService
+        private inboundNotifs: InboundNotificationsService,
+        private liveEvents: LiveEventsService,
     ) {
         this.currentUser = this.authService.currentUser;
         this.isAdmin = computed(() => {
@@ -72,6 +74,7 @@ export class HeaderComponent {
         this.changeLanguage(saved);
         if (isPlatformBrowser(this.platformId)) {
             this.inboundNotifs.start();
+            this.liveEvents.start();
         }
     }
 
