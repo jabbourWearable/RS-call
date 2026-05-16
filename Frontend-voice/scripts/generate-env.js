@@ -35,6 +35,7 @@ export const environment = {
     campaignSecondaryFieldsEnabled: false,
     adminWhatsAppNumber: '${adminWhatsAppNumber}',
     eventsStreamPath: '/events/stream',
+    inboundNotificationsPollIntervalMs: 600_000,
 };
 `;
 

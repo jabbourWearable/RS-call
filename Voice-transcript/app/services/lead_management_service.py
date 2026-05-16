@@ -8,6 +8,7 @@ from sqlalchemy.future import select
 from sqlalchemy import func
 
 from app.models.base import Lead, Campaign, CampaignSettings, Call, User, OrgPhoneNumber
+from app.services import dashboard_service
 
 # ── Statuses that are permanently out of queue ────────────────────────────────
 EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "אל תתקשר"}
@@ -125,6 +126,8 @@ class LeadManagementService:  # Fixed spelling: Managment -> Management
         db.add(call)
         await db.commit()
         await db.refresh(call)
+        # New Call row + lead mutation → dashboard counters + per-campaign overview.
+        await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
 
         return {"call_id": str(call.call_id), "status": "initiated"}
 
@@ -160,6 +163,8 @@ class LeadManagementService:  # Fixed spelling: Managment -> Management
         lead.follow_up_date = follow_up_date
 
         await db.commit()
+        # Status change can move a lead in/out of closed_deals or follow_ups_today.
+        await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
         return {"lead_id": str(lead_id), "new_status": new_status}
 
     # ── CAMPAIGN STATS ────────────────────────────────────────────────────────

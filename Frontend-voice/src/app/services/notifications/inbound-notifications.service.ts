@@ -86,7 +86,11 @@ export class InboundNotificationsService implements OnDestroy {
             if (res) this.applyResponse(res);
         });
 
-        this.pollSub = interval(180000)
+        // Backstop poll cadence. Feature 020-redis-integration (Phase 1) made
+        // the SSE channel the primary delivery path; feature 021-redis-cache-and-lock
+        // (FR-013) slowed this backstop from 3 min to 10 min — it now only
+        // catches notifications produced during a brief live-channel outage.
+        this.pollSub = interval(environment.inboundNotificationsPollIntervalMs)
             .pipe(
                 switchMap(() =>
                     this.pageVisibility.isVisible()

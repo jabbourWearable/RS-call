@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     ARQ_REDIS_URL: str = "redis://localhost:6379/1"
 
+    # Multi-process operation (feature 021-redis-cache-and-lock, Phase 3).
+    # Number of application processes the operator intends to run. Drives the
+    # config-time startup guard (refuse to boot if WORKERS>1 and Redis is
+    # unreachable) and the runtime auto-pause policy in roll_service.
+    # Default is single-process; operators set WORKERS=<N> explicitly when
+    # switching to horizontal-scale operation.
+    WORKERS: int = 1
+
     class Config:
         env_file = ".env"
         extra = "ignore"

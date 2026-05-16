@@ -22,6 +22,7 @@ from app.core.dependencies import get_current_user
 from app.core.config import settings
 from app.core.twilio_signature import verify_twilio_signature
 from app.integrations import redis_client
+from app.core import cache as cache_helper
 from app.models.base import User, Call, InboundCallNotification, UnknownInbound
 
 import logging
@@ -64,9 +65,25 @@ async def start_call(
 async def get_access_token(
     current_user: User = Depends(get_current_user),
 ):
+    # Cache-aside (feature 021-redis-cache-and-lock, FR-006).
+    # 3300 s (~55 min) TTL — 5-minute safety margin under the Twilio token's
+    # natural 1-hour validity, so a cached token is never served past its
+    # underlying expiry. Invalidated explicitly when an admin changes the
+    # user's role/active/capability fields (see auth.py user-edit routes when
+    # they ship; not part of this PR).
+    cache_key = f"twilio:token:{current_user.org_id}:{current_user.user_id}"
     twilio_service = TwilioService()
-    return twilio_service.generate_access_token(
-        agent_identity=str(current_user.user_id)
+
+    async def _load() -> dict:
+        return twilio_service.generate_access_token(
+            agent_identity=str(current_user.user_id),
+        )
+
+    return await cache_helper.get_or_set(
+        cache_key,
+        ttl_seconds=3300,
+        loader=_load,
+        expected_org_id=str(current_user.org_id),
     )
 
 
@@ -459,6 +476,10 @@ async def voice_handler(
                     await db.commit()
                     await db.refresh(new_call)
                     call_id = new_call.call_id
+                    # New Call row → dashboard total_calls / total_calls_today
+                    # tick. No campaign_id available on this webhook-fallback path.
+                    from app.services import dashboard_service
+                    await dashboard_service.invalidate_for_org_data(user.org_id)
                     print(f"✅ Created Call record for browser call: {call_id}")
         except Exception as e:
             print(f"⚠️ Could not create Call record: {type(e).__name__}: {e}")
@@ -713,7 +734,35 @@ async def stop_roll(
     )
 
 
-@router.get("/roll-status/{campaign_id}", summary="Get live roll progress")
+class RollStatusCurrentLead(BaseModel):
+    lead_id: str
+    name: Optional[str] = None
+    phone_number: Optional[str] = None
+    call_status: Optional[str] = None
+
+
+class RollStatusResponse(BaseModel):
+    roll_active: bool
+    roll_paused: bool
+    # Feature 021-redis-cache-and-lock Phase 3 (contracts/lock-keys.md §L8):
+    # null when not paused; "coordinator_unavailable" when paused because the
+    # roll-picker could not acquire its distributed lock against Redis (only
+    # surfaced when WORKERS>1); "manual" when paused by an operator.
+    pause_reason: Optional[str] = None
+    campaign_id: str
+    calls_made: int
+    calls_answered: int
+    calls_no_answer: int
+    current_call_id: Optional[str] = None
+    current_lead: Optional[RollStatusCurrentLead] = None
+    leads_remaining: int
+
+
+@router.get(
+    "/roll-status/{campaign_id}",
+    summary="Get live roll progress",
+    response_model=RollStatusResponse,
+)
 async def get_roll_status(
     campaign_id: UUID,
     db: AsyncSession = Depends(get_session),

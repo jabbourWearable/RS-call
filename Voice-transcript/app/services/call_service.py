@@ -8,6 +8,7 @@ from sqlalchemy.future import select
 from typing import Optional, List, Dict
 
 from app.models.base import Call, Lead, Campaign, CampaignSettings, User, CallAnalysis, OrgPhoneNumber, LeadStatusHistory
+from app.services import dashboard_service
 from app.services.transcibe_service import TranscribeService
 from app.services.llm_service import LLMService
 from app.integrations.twilio_client import TwilioClient
@@ -142,10 +143,12 @@ class CallService:
             lead.called_by = current_user.user_id
 
             await db.commit()
+            # New Call row → dashboard total_calls and total_calls_today tick.
+            await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
 
             return {
-                "call_id": str(call.call_id), 
-                "status": "ringing", 
+                "call_id": str(call.call_id),
+                "status": "ringing",
                 "to": to_number,
                 "lead_name": lead.name
             }

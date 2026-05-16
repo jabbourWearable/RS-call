@@ -248,6 +248,7 @@ export class RollService implements OnDestroy {
                     const stats: RollStats = {
                         isActive: res.roll_active,
                         isPaused: res.roll_paused,
+                        pauseReason: res.pause_reason ?? null,
                         callsMade: res.calls_made,
                         callsAnswered: res.calls_answered,
                         callsNoAnswer: res.calls_no_answer,

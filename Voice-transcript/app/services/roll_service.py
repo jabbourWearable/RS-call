@@ -1,3 +1,5 @@
+import logging
+import time
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 from typing import Optional
@@ -10,6 +12,9 @@ from sqlalchemy import func
 from app.models.base import Call, Lead, Campaign, CampaignSettings, User, OrgPhoneNumber
 from app.core.config import settings
 from app.integrations.twilio_client import TwilioClient
+from app.services import lock_service
+
+logger = logging.getLogger(__name__)
 
 # Seconds to wait for agent status confirmation before auto-proceeding
 ROLL_PAUSE_TIMEOUT_SECONDS = 60
@@ -19,6 +24,42 @@ ROLL_PAUSE_TIMEOUT_SECONDS = 60
 # ends quickly (e.g. no-answer auto-advance). Must be larger than Twilio's
 # no-answer timeout (~30s) or the boundary check won't catch it.
 MIN_SAME_LEAD_COOLDOWN_SECONDS = 90
+
+# Feature 021-redis-cache-and-lock Phase 3:
+# Per-lead-pick distributed lock lease (seconds). Short enough that a crashed
+# holder is reclaimable within a single user-perceived tick of the roll; long
+# enough to outlive a slow single iteration of _advance_roll.
+ROLL_LOCK_LEASE_SECONDS = 10
+
+# In-memory map of (org_id, campaign_id) → monotonic timestamp of the most
+# recent lock-acquire failure that was attributable to RedisError (NOT to
+# normal contention). Used by get_roll_status to derive pause_reason. Best
+# effort: scoped to this API process; cleared on restart.
+_RECENT_LOCK_FAILURES: dict[tuple[UUID, UUID], float] = {}
+_LOCK_FAILURE_WINDOW_SECONDS = 30
+
+
+def _roll_lock_key(org_id, campaign_id) -> str:
+    return f"roll:lock:{org_id}:{campaign_id}"
+
+
+def _record_lock_failure(org_id: UUID, campaign_id: UUID) -> None:
+    _RECENT_LOCK_FAILURES[(org_id, campaign_id)] = time.monotonic()
+
+
+def _evict_stale_lock_failures() -> None:
+    """Lazy eviction of entries older than the failure window."""
+    cutoff = time.monotonic() - _LOCK_FAILURE_WINDOW_SECONDS
+    stale = [k for k, ts in _RECENT_LOCK_FAILURES.items() if ts < cutoff]
+    for k in stale:
+        _RECENT_LOCK_FAILURES.pop(k, None)
+
+
+def _was_recent_lock_failure(org_id: UUID, campaign_id: UUID) -> bool:
+    ts = _RECENT_LOCK_FAILURES.get((org_id, campaign_id))
+    if ts is None:
+        return False
+    return (time.monotonic() - ts) < _LOCK_FAILURE_WINDOW_SECONDS
 
 
 # =========================
@@ -126,7 +167,28 @@ class RollService:
         campaign_id: UUID,
         current_user: User,
     ) -> dict:
+        # Cache-aside (feature 021-redis-cache-and-lock, FR-002):
+        # 2-second staleness window — shorter than the 9-second poll cadence.
+        from app.core import cache as cache_helper
 
+        cache_key = f"roll:status:{current_user.org_id}:{campaign_id}"
+
+        async def _load() -> dict:
+            return await RollService._get_roll_status_uncached(db, campaign_id, current_user)
+
+        return await cache_helper.get_or_set(
+            cache_key,
+            ttl_seconds=2,
+            loader=_load,
+            expected_org_id=str(current_user.org_id),
+        )
+
+    @staticmethod
+    async def _get_roll_status_uncached(
+        db: AsyncSession,
+        campaign_id: UUID,
+        current_user: User,
+    ) -> dict:
         await RollService._get_campaign(db, campaign_id, current_user)
         settings_obj = await RollService._get_settings(db, campaign_id)
 
@@ -234,9 +296,24 @@ class RollService:
                 if lead.follow_up_date and lead.follow_up_date.date() <= today:
                     leads_remaining += 1
 
+        # Feature 021-redis-cache-and-lock Phase 3 (FR-015b / L8):
+        # Derive pause_reason from the in-memory recent-lock-failure map.
+        # null when not paused; "coordinator_unavailable" when paused AND a
+        # lock-acquire RedisError happened within the last 30 s on this
+        # process; otherwise "manual" (the human-initiated pause case).
+        _evict_stale_lock_failures()
+        pause_reason: Optional[str] = None
+        if settings_obj.roll_paused:
+            pause_reason = (
+                "coordinator_unavailable"
+                if _was_recent_lock_failure(current_user.org_id, campaign_id)
+                else "manual"
+            )
+
         return {
             "roll_active": settings_obj.roll_active,
             "roll_paused": settings_obj.roll_paused,
+            "pause_reason": pause_reason,
             "campaign_id": str(campaign_id),
             "calls_made": calls_made,
             "calls_answered": calls_answered,
@@ -312,8 +389,64 @@ class RollService:
         exclude_lead_id: Optional[UUID] = None,
         previous_call_id: Optional[UUID] = None,
     ) -> None:
+        # Feature 021-redis-cache-and-lock Phase 3 (FR-011, FR-012):
+        # Per-lead-pick distributed lock. In multi-process operation only one
+        # process per campaign may decide to dial the next lead at any moment.
+        # Cross-process pause signal (Q4): if roll_paused was flipped to True
+        # by another process, exit early without acquiring the lock — the
+        # operator's stop/pause click takes effect within one iteration.
+        org_id = current_user.org_id
         settings_obj = await RollService._get_settings(db, campaign_id)
+        if settings_obj.roll_paused:
+            return
 
+        lock_key = _roll_lock_key(org_id, campaign_id)
+        token = await lock_service.acquire(lock_key, lease_seconds=ROLL_LOCK_LEASE_SECONDS)
+
+        if token is None:
+            if settings.WORKERS > 1:
+                # FR-015b runtime auto-pause: cannot guarantee single-writer
+                # safety across N>1 processes without the lock. Pause the roll
+                # with a derivable pause_reason so the UI surfaces it.
+                _record_lock_failure(org_id, campaign_id)
+                settings_obj.roll_paused = True
+                settings_obj.roll_paused_at = datetime.utcnow()
+                await db.commit()
+                logger.warning(
+                    "roll_auto_paused=coordinator_unavailable org_id=%s campaign_id=%s workers=%d",
+                    org_id, campaign_id, settings.WORKERS,
+                )
+                return
+            # WORKERS == 1: tolerate Redis being down — single-writer
+            # assumption already holds in single-process operation. The lock
+            # is belt-and-suspenders here. Fall through and proceed.
+            logger.info(
+                "roll_lock_unavailable_falling_through=true org_id=%s campaign_id=%s workers=1",
+                org_id, campaign_id,
+            )
+
+        try:
+            await RollService._advance_roll_body(
+                db=db,
+                campaign_id=campaign_id,
+                current_user=current_user,
+                exclude_lead_id=exclude_lead_id,
+                previous_call_id=previous_call_id,
+                settings_obj=settings_obj,
+            )
+        finally:
+            if token is not None:
+                await lock_service.release(lock_key, token)
+
+    @staticmethod
+    async def _advance_roll_body(
+        db: AsyncSession,
+        campaign_id: UUID,
+        current_user: User,
+        exclude_lead_id: Optional[UUID],
+        previous_call_id: Optional[UUID],
+        settings_obj: CampaignSettings,
+    ) -> None:
         # Tear down the specific previous conference (if given) so the agent
         # browser isn't stuck in an empty room. We accept an EXPLICIT call_id
         # rather than looking up "most recent" — on a webhook retry, the most
@@ -346,6 +479,10 @@ class RollService:
         )
 
         await db.commit()
+        # New Call row + lead state mutation (last_call_at, tried_to_reach) →
+        # dashboard total_calls/total_calls_today and per-campaign overview must invalidate.
+        from app.services import dashboard_service
+        await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
         print(f"📞 Roll next call: {next_lead.name} ({next_lead.phone_number})")
 
     # ── HANDLE NO-ANSWER (auto-advance without agent confirmation) ────────────
