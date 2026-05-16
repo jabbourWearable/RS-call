@@ -31,6 +31,9 @@ function getStoredUserId(): string {
     return localStorage.getItem('user_id') ?? '';
 }
 
+const LS_LAST_CAMPAIGN_KEY = 'lm_last_campaign_id';
+const LS_LAST_LEAD_KEY     = 'lm_last_lead_id';
+
 @Component({
     selector: 'app-lead-management',
     standalone: true,
@@ -242,7 +245,22 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                 this.representatives = this.mapUsersToRepresentatives(users);
 
                 if (this.campaigns.length > 0) {
-                    this.selectedCampaignId = this.campaigns[0].campaign_id;
+                    // Restore the last campaign the user was viewing if it still
+                    // exists and is still active; otherwise fall back to the
+                    // first campaign and drop the stale entry.
+                    const persistedCampaignId = this.loadPersistedCampaign();
+                    const stillExists = persistedCampaignId
+                        && this.campaigns.some(c => c.campaign_id === persistedCampaignId);
+                    if (stillExists) {
+                        this.selectedCampaignId = persistedCampaignId;
+                    } else {
+                        if (persistedCampaignId) {
+                            this.clearPersistedCampaign();
+                            // Also clear lead — it belonged to a campaign that's gone.
+                            this.clearPersistedLead();
+                        }
+                        this.selectedCampaignId = this.campaigns[0].campaign_id;
+                    }
                     this.loadLeads(this.selectedCampaignId);
                     this.loadPerformance(this.selectedCampaignId);
                     this.rollService.syncState(this.selectedCampaignId);
@@ -265,6 +283,22 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                     this.allLeads = leads.map(l => this.mapLeadToItem(l, campaignId, campaignName));
                     this.filterLeadsByCampaign();
                     this.isLoadingLeads = false;
+
+                    // Restore the last viewed lead — but only if no lead is
+                    // already selected (avoids stomping on a click that
+                    // happened before this request returned) and only if the
+                    // persisted lead is in the freshly fetched list.
+                    if (!this.selectedLead) {
+                        const persistedLeadId = this.loadPersistedLead();
+                        if (persistedLeadId) {
+                            const match = this.filteredLeads.find(l => l.lead_id === persistedLeadId);
+                            if (match) {
+                                this.onLeadSelected(match);
+                            } else {
+                                this.clearPersistedLead();
+                            }
+                        }
+                    }
                 },
                 error: () => {
                     this.leadsError = 'Failed to load leads.';
@@ -352,7 +386,11 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         // Clear any leftover roll error from previous campaign
         this.rollService.clearError();
         this.selectedCampaignId = campaignId;
+        this.persistSelectedCampaign(campaignId);
         this.selectedLead = null;
+        // Drop any persisted lead — it belonged to the previous campaign and
+        // would never match the new campaign's leads on a future refresh.
+        this.clearPersistedLead();
         this.timelineEvents = [];
         this.callStatus = null;
         this.statusGateActive = false;
@@ -366,6 +404,7 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
 
     onLeadSelected(lead: LeadManagementItem): void {
         this.selectedLead = lead;
+        this.persistSelectedLead(lead.lead_id);
         this.showMobileDrawer = false;
         this.loadTimeline(lead.lead_id);
     }
@@ -563,6 +602,28 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
 
     private filterLeadsByCampaign(): void {
         this.filteredLeads = this.allLeads.filter(l => l.campaign_id === this.selectedCampaignId);
+    }
+
+    // ── Selection persistence (refresh-survives via localStorage) ────────────
+    // Mirrors the pattern used by leads.component.ts (LS_EXTRA_COLS_KEY).
+
+    private persistSelectedCampaign(id: string): void {
+        try { localStorage.setItem(LS_LAST_CAMPAIGN_KEY, id); } catch {}
+    }
+    private loadPersistedCampaign(): string {
+        try { return localStorage.getItem(LS_LAST_CAMPAIGN_KEY) ?? ''; } catch { return ''; }
+    }
+    private persistSelectedLead(id: string): void {
+        try { localStorage.setItem(LS_LAST_LEAD_KEY, id); } catch {}
+    }
+    private loadPersistedLead(): string {
+        try { return localStorage.getItem(LS_LAST_LEAD_KEY) ?? ''; } catch { return ''; }
+    }
+    private clearPersistedLead(): void {
+        try { localStorage.removeItem(LS_LAST_LEAD_KEY); } catch {}
+    }
+    private clearPersistedCampaign(): void {
+        try { localStorage.removeItem(LS_LAST_CAMPAIGN_KEY); } catch {}
     }
 
     private mapLeadToItem(lead: import('../services/leads/lead.models').Lead, campaignId: string, campaignName: string): LeadManagementItem {
