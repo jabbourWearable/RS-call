@@ -222,9 +222,23 @@ export interface RollCurrentLead {
     call_status?: string;
 }
 
+/**
+ * Reason a roll is paused, surfaced by GET /api/v1/calls/roll-status/{campaign_id}.
+ *  - `null`: not paused (roll is running or stopped).
+ *  - `'manual'`: paused because an operator clicked Stop / Pause.
+ *  - `'coordinator_unavailable'`: paused because the backend's distributed
+ *    lock (Redis) became unreachable while running with multiple processes;
+ *    the roll resumes automatically once the coordinator recovers.
+ *
+ * Added by feature 021-redis-cache-and-lock (Phase 3 / FR-015b). The field is
+ * always present in the response (the backend emits `null` when not paused).
+ */
+export type RollPauseReason = 'manual' | 'coordinator_unavailable';
+
 export interface RollStatusResponse {
     roll_active: boolean;
     roll_paused: boolean;
+    pause_reason: RollPauseReason | null;
     campaign_id: string;
     calls_made: number;
     calls_answered: number;

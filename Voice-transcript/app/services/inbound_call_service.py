@@ -289,6 +289,12 @@ async def _process_inbound(
         )
 
         await db.commit()
+        # Inbound call against an existing lead: new Call row + lead status
+        # flipped to "פולו אפ" with follow_up_date=now → dashboard's
+        # total_calls / total_calls_today / follow_ups_today / closed_deals
+        # potentially shift; per-campaign overview also changes.
+        from app.services import dashboard_service
+        await dashboard_service.invalidate_for_org_data(org.org_id, lead.campaign_id)
         logger.info(
             "inbound-bg: matched lead=%s campaign=%s sid=%s",
             lead.lead_id, lead.campaign_id, call_sid,

@@ -102,6 +102,26 @@
         "STATUSES_ERROR_MIN_ONE": "נדרש לפחות סטטוס אחד.",
         "ERROR_ALGORITHM_INVALID": "אלגוריתם חיוג לא נתמך. נתמכים: priority, random, sequential."
     },
+    "CAMPAIGN_OVERVIEW": {
+        "BACK_TO_LIST": "חזרה לקמפיינים",
+        "SECTION_LEAD_STATS": "סטטיסטיקות לידים",
+        "SECTION_CALL_STATS": "סטטיסטיקות שיחות",
+        "SECTION_SETTINGS": "הגדרות הקמפיין",
+        "STAT_PENDING": "ממתינים",
+        "STAT_FOLLOW_UP": "פולו אפ",
+        "STAT_NOT_RELEVANT": "לא רלוונטי",
+        "STAT_DO_NOT_CALL": "אל תתקשר",
+        "STAT_TOTAL_CALLS": "סה״כ שיחות",
+        "STAT_ANSWERED_CALLS": "שיחות שנענו",
+        "SETTING_CALLING_ALGORITHM": "אלגוריתם חיוג",
+        "SETTING_COOLDOWN": "זמן המתנה בין שיחות",
+        "SETTING_MAX_CALLS_UNANSWERED": "מספר חיוגים מקסימלי לליד שלא ענה",
+        "SETTING_RING_TIMEOUT": "זמן צלצול מקסימלי",
+        "UNIT_MINUTES": "דק׳",
+        "UNIT_SECONDS": "שנ׳",
+        "ERROR_MISSING_ID": "מזהה קמפיין חסר ב-URL.",
+        "ERROR_LOAD_FAILED": "טעינת סקירת הקמפיין נכשלה. נסה שוב."
+    },
     "CONTACTS": {
         "PAGE_TITLE": "אנשי קשר",
         "PAGE_SUBTITLE": "נהל וארגן את כל אנשי הקשר שלך במקום אחד",
@@ -493,7 +513,8 @@
         "AUTO_SET_STATUS": "עודכן אוטומטית: לא ענה",
         "PAUSED_SUBTITLE_NO_ANSWER": "ליד זה לא ענה ויחוייג שוב אוטומטית לאחר זמן ההמתנה.",
         "KEEP_AND_PROCEED": "שמור סטטוס והמשך",
-        "PROCEED_ERROR": "השגיאה: לא ניתן להמשיך לשיחה הבאה. נסה שוב."
+        "PROCEED_ERROR": "השגיאה: לא ניתן להמשיך לשיחה הבאה. נסה שוב.",
+        "PAUSED_COORDINATOR_UNAVAILABLE": "מושהה — שירות התיאום אינו זמין. ההפעלה תחודש אוטומטית."
     },
     "TEST": {
         "TEST_NAME": "שם בדיקה"

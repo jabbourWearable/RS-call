@@ -47,13 +47,24 @@ async def init_redis_clients() -> None:
     global redis, arq_pool
 
     try:
+        # Pool sizing notes:
+        #  * Phase 1 originally used max_connections=10, sized for a small
+        #    number of long-held pub/sub subscribers (SSE) only.
+        #  * Phase 2 (feature 021-redis-cache-and-lock) added cache reads on
+        #    every authenticated request — each briefly borrows a pool
+        #    connection. Combined with the persistent pub/sub subscribers and
+        #    occasional uvicorn-reload zombie sockets, 10 connections is too
+        #    tight: bursts of concurrent cache GETs starve out the SSE
+        #    subscribe path with `ConnectionError: Too many connections`.
+        #  * 100 is generous for this app's scale (≤ 500 users) and well
+        #    within Redis's own default 10,000 client cap.
         redis = Redis.from_url(
             settings.REDIS_URL,
             decode_responses=True,
-            max_connections=10,
+            max_connections=100,
         )
         await redis.ping()
-        logger.info("redis_connected url=%s", settings.REDIS_URL)
+        logger.info("redis_connected url=%s max_connections=%d", settings.REDIS_URL, 100)
     except Exception as exc:  # noqa: BLE001 — explicit fallback is the goal
         redis = None
         logger.warning(

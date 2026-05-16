@@ -13,6 +13,7 @@ import { RealEstateAgentComponent } from './main-dashboard/real-estate-agent/rea
 import { CContactsComponent as AppContactsComponent } from './contacts/contacts.component';
 import { CLeadsComponent as AppLeadsComponent } from './leads/leads.component';
 import { CampaignsComponent } from './campaigns/campaigns.component';
+import { CampaignOverviewComponent } from './campaigns/campaign-overview/campaign-overview.component';
 import { LeadManagementComponent } from './lead-management/lead-management.component';
 import { AppSettingsComponent } from './app-settings/app-settings.component';
 import { GeneralSettingsComponent } from './app-settings/general-settings/general-settings.component';
@@ -40,6 +41,7 @@ export const routes: Routes = [
             {path: 'contacts', component: AppContactsComponent},
             {path: 'leads', component: AppLeadsComponent},
             {path: 'campaigns', component: CampaignsComponent},
+            {path: 'campaigns/:id/overview', component: CampaignOverviewComponent},
             {path: 'lead-management', component: LeadManagementComponent},
             {
                 path: 'app-settings',

@@ -109,6 +109,14 @@ export type KeypadKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '*
 export interface RollStats {
     isActive: boolean;
     isPaused: boolean;
+    /**
+     * Reason the roll is paused (feature 021-redis-cache-and-lock):
+     *  - null when not paused
+     *  - 'manual' when an operator clicked Stop / Pause
+     *  - 'coordinator_unavailable' when backend Redis went down under multi-process
+     *    operation (the roll resumes automatically once Redis recovers).
+     */
+    pauseReason: 'manual' | 'coordinator_unavailable' | null;
     callsMade: number;
     callsAnswered: number;
     callsNoAnswer: number;

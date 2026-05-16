@@ -31,6 +31,19 @@ export class CampaignService {
         return this.http.get<CampaignOverview[]>(`${this.base}/all-overviews`, { withCredentials: true });
     }
 
+    // ─── Single campaign overview (settings + full stats for ONE campaign) ───────
+    // Backed by a 15-minute Redis cache (feature 021-redis-cache-and-lock) that
+    // invalidates immediately on every campaign edit + every lead/call write
+    // for this campaign, so the response is always fresh on the next request
+    // after any relevant change.
+
+    getOverview(campaignId: string): Observable<CampaignOverview> {
+        return this.http.get<CampaignOverview>(
+            `${this.base}/${campaignId}/overview`,
+            { withCredentials: true },
+        );
+    }
+
     // ─── List (basic, no stats) ──────────────────────────────────────────────────
 
     list(): Observable<Campaign[]> {

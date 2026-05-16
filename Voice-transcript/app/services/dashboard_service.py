@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
 
+from app.core import cache as cache_helper
 from app.models.base import Lead, Contact, Campaign, Call, Organization, User
 from app.services import timezone_service
 
@@ -35,6 +36,49 @@ async def get_overview(db: AsyncSession, current_user: User) -> dict:
     All time-sensitive queries use the organisation's configured IANA timezone
     (default Asia/Jerusalem; admin-configurable via General Settings).
     """
+    # Cache-aside (feature 021-redis-cache-and-lock, FR-003).
+    # 5-minute (300 s) staleness window. Every write that changes a value the
+    # dashboard reports MUST call `invalidate_for_org_data(org_id, ...)`
+    # immediately after its `db.commit()` — see the call sites in
+    # lead_service, contact_service, call_service, roll_service,
+    # inbound_call_service, and the inbound webhook in api/v1/calls.py. The
+    # closed set of write-paths-that-must-invalidate is documented in
+    # specs/021-redis-cache-and-lock/contracts/cache-keys.md.
+    cache_key = f"dashboard:overview:{current_user.org_id}"
+
+    async def _load() -> dict:
+        return await _get_overview_uncached(db, current_user)
+
+    return await cache_helper.get_or_set(
+        cache_key,
+        ttl_seconds=900,
+        loader=_load,
+        expected_org_id=str(current_user.org_id),
+    )
+
+
+async def invalidate_for_org_data(org_id, campaign_id=None) -> None:
+    """Bust every cache entry whose value depends on lead / contact / call
+    data for this organization. Call this from EVERY write path that creates,
+    updates, or deletes a Lead, Contact, or Call row.
+
+    Optional ``campaign_id`` additionally busts the per-campaign overview
+    cache (FR-004) — pass it whenever the writer knows which campaign the
+    affected row belongs to (most lead/call writes do).
+
+    Best-effort: a Redis failure here is logged but never raised, so a write
+    that commits in PostgreSQL never appears to fail because a cache could
+    not be busted. The cache will self-heal at its next TTL expiry."""
+    keys = [
+        f"dashboard:overview:{org_id}",
+        f"campaigns:overviews:{org_id}",
+    ]
+    if campaign_id is not None:
+        keys.append(f"campaign:overview:{org_id}:{campaign_id}")
+    await cache_helper.invalidate(*keys)
+
+
+async def _get_overview_uncached(db: AsyncSession, current_user: User) -> dict:
     org_id: UUID = current_user.org_id
 
     # Resolve the org timezone (FR-005, FR-007, FR-012).

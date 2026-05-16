@@ -8,8 +8,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy import func, cast, Date
 
+from app.core import cache as cache_helper
 from app.models.base import Campaign, CampaignSettings, Lead, Call, User
 from app.services.org_phone_number_service import OrgPhoneNumberService
+
+
+# ── Cache-key helpers (feature 021-redis-cache-and-lock) ─────────────────
+# Centralized here so the read sites and the invalidation sites construct
+# byte-identical keys (a typo at one site silently misses the cache forever).
+
+def _campaign_overview_key(org_id, campaign_id) -> str:
+    return f"campaign:overview:{org_id}:{campaign_id}"
+
+
+def _campaigns_overviews_key(org_id) -> str:
+    return f"campaigns:overviews:{org_id}"
 
 
 DEFAULT_STATUS_OPTIONS = {
@@ -70,6 +83,9 @@ class CampaignService:
             .where(Campaign.campaign_id == campaign.campaign_id)
             .options(selectinload(Campaign.settings))
         )
+        # Invalidate the org's campaigns-list cache (feature 021, FR-007).
+        # The per-campaign cache key did not exist yet, so no need to bust it.
+        await cache_helper.invalidate(_campaigns_overviews_key(current_user.org_id))
         return result.scalars().first()
 
     # ── LIST CAMPAIGNS ────────────────────────────────────────────────────────
@@ -187,6 +203,11 @@ class CampaignService:
         settings.updated_at = datetime.utcnow()
         await db.commit()
         await db.refresh(settings)
+        # Invalidate cached overviews after settings edit (feature 021, FR-007).
+        await cache_helper.invalidate(
+            _campaign_overview_key(current_user.org_id, campaign_id),
+            _campaigns_overviews_key(current_user.org_id),
+        )
         return settings
 
     # ── UPDATE CAMPAIGN ───────────────────────────────────────────────────────
@@ -245,13 +266,35 @@ class CampaignService:
         campaign.updated_at = datetime.utcnow()
         await db.commit()
         await db.refresh(campaign)
+        # Invalidate cached overviews after campaign edit (feature 021, FR-007).
+        await cache_helper.invalidate(
+            _campaign_overview_key(current_user.org_id, campaign_id),
+            _campaigns_overviews_key(current_user.org_id),
+        )
         return campaign
 
     # ── CAMPAIGN OVERVIEW (settings + full stats) ────────────────────────────
 
     @staticmethod
     async def get_campaign_overview(db: AsyncSession, campaign_id: UUID, current_user: User) -> dict:
+        # Cache-aside (feature 021-redis-cache-and-lock, FR-004):
+        # 900-second (15-minute) staleness; explicit invalidation on every
+        # campaign edit + every lead/call write for this campaign keeps the
+        # cache fresh, so the long TTL is a safety-net only.
+        cache_key = _campaign_overview_key(current_user.org_id, campaign_id)
 
+        async def _load() -> dict:
+            return await CampaignService._get_campaign_overview_uncached(db, campaign_id, current_user)
+
+        return await cache_helper.get_or_set(
+            cache_key,
+            ttl_seconds=900,
+            loader=_load,
+            expected_org_id=str(current_user.org_id),
+        )
+
+    @staticmethod
+    async def _get_campaign_overview_uncached(db: AsyncSession, campaign_id: UUID, current_user: User) -> dict:
         # Guard: campaign must exist and belong to the org
         camp_result = await db.execute(
             select(Campaign)
@@ -346,6 +389,26 @@ class CampaignService:
     @staticmethod
     async def list_all_overviews(db: AsyncSession, current_user: User) -> list:
         """Returns settings + full stats for every campaign in the org in one shot."""
+        # Cache-aside (feature 021-redis-cache-and-lock, FR-004):
+        # 900-second (15-minute) staleness; same invalidation triggers as the
+        # per-campaign overview (any campaign edit/create/delete + any
+        # lead/call write invalidates the list view).
+        cache_key = _campaigns_overviews_key(current_user.org_id)
+
+        async def _load() -> list:
+            return await CampaignService._list_all_overviews_uncached(db, current_user)
+
+        return await cache_helper.get_or_set(
+            cache_key,
+            ttl_seconds=900,
+            loader=_load,
+            # The cached list is a JSON array, not an object — the helper's
+            # org_id defense-in-depth check trusts the key shape in that case.
+            expected_org_id=str(current_user.org_id),
+        )
+
+    @staticmethod
+    async def _list_all_overviews_uncached(db: AsyncSession, current_user: User) -> list:
         campaigns_result = await db.execute(
             select(Campaign)
             .where(Campaign.org_id == current_user.org_id)
@@ -354,7 +417,7 @@ class CampaignService:
         campaigns = campaigns_result.scalars().all()
 
         overviews = await asyncio.gather(*[
-            CampaignService.get_campaign_overview(
+            CampaignService._get_campaign_overview_uncached(
                 db=db,
                 campaign_id=campaign.campaign_id,
                 current_user=current_user,
@@ -391,4 +454,9 @@ class CampaignService:
 
         await db.delete(campaign)
         await db.commit()
+        # Invalidate cached overviews after campaign deletion (feature 021, FR-007).
+        await cache_helper.invalidate(
+            _campaign_overview_key(current_user.org_id, campaign_id),
+            _campaigns_overviews_key(current_user.org_id),
+        )
         return None

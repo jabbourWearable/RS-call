@@ -1,19 +1,45 @@
+import logging
+import sys
 import uvicorn
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.openapi.utils import get_openapi
+from redis.exceptions import RedisError
 import os
 
 from app.api.v1 import calls, auth, campaigns, leads, lead_management, calls_test, dashboard, contacts, org_phone_numbers, billing, events
+from app.core.config import settings
+from app.integrations import redis_client
 from app.integrations.redis_client import init_redis_clients, close_redis_clients
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: connect Redis + arq pool. Never raises; degraded mode is allowed.
+    # Startup: connect Redis + arq pool. Never raises; degraded mode is allowed
+    # in single-process operation.
     await init_redis_clients()
+
+    # ── Multi-process startup guard (feature 021-redis-cache-and-lock, FR-015a)
+    # When WORKERS>1, Redis being unreachable at boot would silently degrade us
+    # to unsafe single-writer behavior across multiple processes. Refuse to
+    # start loudly so the supervisor surfaces the failure visibly.
+    if settings.WORKERS > 1:
+        try:
+            if redis_client.redis is None:
+                raise RedisError("redis client not initialized")
+            await redis_client.redis.ping()
+        except (RedisError, Exception) as exc:  # noqa: BLE001 — intentional broad catch
+            logger.critical(
+                "redis_unreachable_at_boot=true workers=%d action=refuse_to_start error=%r",
+                settings.WORKERS, exc,
+            )
+            await close_redis_clients()
+            sys.exit(1)
+
     yield
     # Shutdown: close both pools cleanly.
     await close_redis_clients()

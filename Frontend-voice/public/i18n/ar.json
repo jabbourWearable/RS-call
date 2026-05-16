@@ -102,6 +102,26 @@
     "STATUSES_ERROR_MIN_ONE": "مطلوب حالة واحدة على الأقل.",
     "ERROR_ALGORITHM_INVALID": "خوارزمية الاتصال غير مدعومة. المدعومة: priority, random, sequential."
   },
+  "CAMPAIGN_OVERVIEW": {
+    "BACK_TO_LIST": "العودة إلى الحملات",
+    "SECTION_LEAD_STATS": "إحصائيات العملاء المحتملين",
+    "SECTION_CALL_STATS": "إحصائيات المكالمات",
+    "SECTION_SETTINGS": "إعدادات الحملة",
+    "STAT_PENDING": "قيد الانتظار",
+    "STAT_FOLLOW_UP": "متابعة",
+    "STAT_NOT_RELEVANT": "غير ذي صلة",
+    "STAT_DO_NOT_CALL": "عدم الاتصال",
+    "STAT_TOTAL_CALLS": "إجمالي المكالمات",
+    "STAT_ANSWERED_CALLS": "المكالمات التي تم الرد عليها",
+    "SETTING_CALLING_ALGORITHM": "خوارزمية الاتصال",
+    "SETTING_COOLDOWN": "فترة الانتظار بين المكالمات",
+    "SETTING_MAX_CALLS_UNANSWERED": "الحد الأقصى للمكالمات لكل عميل لم يرد",
+    "SETTING_RING_TIMEOUT": "مهلة الرنين",
+    "UNIT_MINUTES": "دقيقة",
+    "UNIT_SECONDS": "ثانية",
+    "ERROR_MISSING_ID": "معرف الحملة مفقود في الرابط.",
+    "ERROR_LOAD_FAILED": "تعذر تحميل نظرة عامة على الحملة. يرجى المحاولة مجدداً."
+  },
   "CONTACTS": {
     "PAGE_TITLE": "جهات الاتصال",
     "PAGE_SUBTITLE": "أدر جهات الاتصال ونظّمها في مكان واحد",
@@ -493,7 +513,8 @@
     "AUTO_SET_STATUS": "تم الضبط تلقائياً: لم يرد",
     "PAUSED_SUBTITLE_NO_ANSWER": "لم يرد هذا العميل وسيتم إعادة الاتصال به تلقائياً بعد انتهاء فترة الانتظار.",
     "KEEP_AND_PROCEED": "الإبقاء على الحالة والمتابعة",
-    "PROCEED_ERROR": "فشل الانتقال للمكالمة التالية. يرجى المحاولة مجدداً."
+    "PROCEED_ERROR": "فشل الانتقال للمكالمة التالية. يرجى المحاولة مجدداً.",
+    "PAUSED_COORDINATOR_UNAVAILABLE": "متوقف مؤقتاً — خدمة التنسيق غير متاحة. سيُستأنف تلقائياً."
   },
   "CAMPAIGN_SETTINGS": {
     "SUMMARY_PROMPT_LABEL": "نص تلخيص الذكاء الاصطناعي",

@@ -102,6 +102,26 @@
         "STATUSES_ERROR_MIN_ONE": "At least one status is required.",
         "ERROR_ALGORITHM_INVALID": "Unsupported calling algorithm. Supported: priority, random, sequential."
     },
+    "CAMPAIGN_OVERVIEW": {
+        "BACK_TO_LIST": "Back to campaigns",
+        "SECTION_LEAD_STATS": "Lead Statistics",
+        "SECTION_CALL_STATS": "Call Statistics",
+        "SECTION_SETTINGS": "Campaign Settings",
+        "STAT_PENDING": "Pending",
+        "STAT_FOLLOW_UP": "Follow-Up",
+        "STAT_NOT_RELEVANT": "Not Relevant",
+        "STAT_DO_NOT_CALL": "Do Not Call",
+        "STAT_TOTAL_CALLS": "Total Calls",
+        "STAT_ANSWERED_CALLS": "Answered Calls",
+        "SETTING_CALLING_ALGORITHM": "Calling Algorithm",
+        "SETTING_COOLDOWN": "Cooldown Between Calls",
+        "SETTING_MAX_CALLS_UNANSWERED": "Max Calls per Unanswered Lead",
+        "SETTING_RING_TIMEOUT": "Ring Timeout",
+        "UNIT_MINUTES": "min",
+        "UNIT_SECONDS": "sec",
+        "ERROR_MISSING_ID": "Missing campaign ID in the URL.",
+        "ERROR_LOAD_FAILED": "Failed to load campaign overview. Please try again."
+    },
     "CONTACTS": {
         "PAGE_TITLE": "Contacts",
         "PAGE_SUBTITLE": "Manage and organize all your contacts",
@@ -493,7 +513,8 @@
         "AUTO_SET_STATUS": "Auto-set: Didn't Answer",
         "PAUSED_SUBTITLE_NO_ANSWER": "This lead didn't answer and will be automatically recalled after the cooldown period.",
         "KEEP_AND_PROCEED": "Keep Status & Continue",
-        "PROCEED_ERROR": "Failed to proceed to next call. Please try again."
+        "PROCEED_ERROR": "Failed to proceed to next call. Please try again.",
+        "PAUSED_COORDINATOR_UNAVAILABLE": "Paused — coordinator unavailable. Will resume automatically."
     },
     "CAMPAIGN_SETTINGS": {
         "SUMMARY_PROMPT_LABEL": "AI Summary Prompt",
