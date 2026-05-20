@@ -41,9 +41,6 @@ USER appuser
 # 8. Document the port the container listens on (informational only).
 EXPOSE 8000
 
-# 9. Healthcheck — Docker / ECS uses this to know if the container is alive.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8000/docs >/dev/null || exit 1
-
-# 10. Start the app. 0.0.0.0 so it accepts traffic from outside the container.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 9. Start the app. Runs Alembic migrations first so a fresh container picks up
+#    schema changes before serving traffic. 0.0.0.0 binds outside the container.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]
