@@ -193,7 +193,11 @@
         "ERROR_EMAIL_INVALID": "Please enter a valid email address.",
         "ERROR_NAME_COL_REQUIRED": "You must select the Name column.",
         "COLUMN_PICKER_TITLE": "Toggle Extra Columns",
-        "NO_EXTRA_COLUMNS": "No extra data columns available yet."
+        "NO_EXTRA_COLUMNS": "No extra data columns available yet.",
+        "PAGE_SIZE_LABEL": "Per page",
+        "PAGE_SIZE_ALL": "All",
+        "SHOWING_OF": "Showing {{shown}} of {{total}} contacts",
+        "TRUNCATION_BANNER": "Showing first {{cap}} of {{total}} — refine your search to see more."
     },
     "LEADS": {
         "PAGE_TITLE": "Leads",
@@ -256,7 +260,11 @@
         "STATUS_DEAL_CLOSED": "Deal Closed",
         "STATUS_FOLLOW_UP": "Follow Up",
         "STATUS_DO_NOT_CALL": "Do Not Call",
-        "STATUS_NO_ANSWER": "Didn't Answer"
+        "STATUS_NO_ANSWER": "Didn't Answer",
+        "PAGE_SIZE_LABEL": "Per page",
+        "PAGE_SIZE_ALL": "All",
+        "SHOWING_OF": "Showing {{shown}} of {{total}} leads",
+        "TRUNCATION_BANNER": "Showing first {{cap}} of {{total}} — refine your search to see more."
     },
     "REA_WELCOME": {
         "HELLO": "Hello",

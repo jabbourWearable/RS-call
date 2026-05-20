@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -10,6 +10,8 @@ import {
     LeadUpdateRequest,
     LeadPreviewColumnsResponse,
     LeadUploadResponse,
+    Paginated,
+    ListLeadsParams,
 } from './lead.models';
 
 @Injectable({ providedIn: 'root' })
@@ -19,10 +21,34 @@ export class LeadService {
 
     constructor(private http: HttpClient) {}
 
-    // ─── List ────────────────────────────────────────────────────────────────────
+    // ─── List (paginated, feature 023) ───────────────────────────────────────────
 
-    listLeads(campaignId: string): Observable<Lead[]> {
-        return this.http.get<Lead[]>(`${this.base}/${campaignId}`, { withCredentials: true });
+    /** List leads in one campaign, paginated. Canonical order: newest first. */
+    listLeads(campaignId: string, params: ListLeadsParams = {}): Observable<Paginated<Lead>> {
+        return this.http.get<Paginated<Lead>>(
+            `${this.base}/${campaignId}`,
+            { params: this.buildParams(params), withCredentials: true },
+        );
+    }
+
+    /** List leads across all campaigns in the caller's org, paginated. */
+    listAllLeads(params: ListLeadsParams = {}): Observable<Paginated<Lead>> {
+        return this.http.get<Paginated<Lead>>(
+            `${this.base}/`,
+            { params: this.buildParams(params), withCredentials: true },
+        );
+    }
+
+    private buildParams(p: ListLeadsParams): HttpParams {
+        let hp = new HttpParams();
+        if (p.all) {
+            hp = hp.set('all', 'true');
+        } else {
+            if (typeof p.page === 'number') { hp = hp.set('page', String(p.page)); }
+            if (typeof p.pageSize === 'number') { hp = hp.set('page_size', String(p.pageSize)); }
+        }
+        if (p.q && p.q.trim()) { hp = hp.set('q', p.q.trim()); }
+        return hp;
     }
 
     // ─── Create ──────────────────────────────────────────────────────────────────

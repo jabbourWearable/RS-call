@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Form
+from fastapi import APIRouter, Depends, Query, UploadFile, File, Form
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any, List
 from uuid import UUID
 from datetime import datetime
@@ -54,6 +54,16 @@ class ContactUploadSummary(BaseModel):
     imported: int
     skipped: int
     errors: List[str]
+
+
+# ── Paginated list envelope (feature 023) ─────────────────────────────────────
+
+class PaginatedContactsResponse(BaseModel):
+    items: List[ContactResponse]
+    total: int = Field(..., ge=0)
+    page: int = Field(..., ge=1)
+    page_size: int = Field(..., ge=0)
+    truncated: bool
 
 
 # ── CREATE (manual) ───────────────────────────────────────────────────────────
@@ -129,14 +139,41 @@ async def upload_contacts(
     )
 
 
-# ── LIST ──────────────────────────────────────────────────────────────────────
+# ── LIST (paginated, feature 023) ─────────────────────────────────────────────
 
-@router.get("/", response_model=List[ContactResponse], summary="List all contacts for the org")
+@router.get(
+    "/",
+    response_model=PaginatedContactsResponse,
+    summary="List contacts for the caller's org (paginated, newest first)",
+)
 async def list_contacts(
+    page: int = Query(1, ge=1, description="1-indexed page number. Ignored when all=true."),
+    page_size: int = Query(50, ge=1, le=1000, description="Rows per page (hard-capped at 1000)."),
+    all: bool = Query(False, description="Return up to 1000 rows in canonical order (cap)."),
+    q: Optional[str] = Query(None, description="Optional case-insensitive substring over name/email/phone."),
     db: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    return await ContactService.list_contacts(db=db, current_user=current_user)
+    """List contacts, paginated.
+
+    Canonical order: created_at DESC, contact_id ASC. When `all=true`, returns
+    up to 1000 rows and sets `truncated=true` iff the true total exceeded the cap.
+    """
+    items, total, truncated = await ContactService.list_contacts(
+        db=db,
+        current_user=current_user,
+        page=page,
+        page_size=page_size,
+        all_mode=all,
+        q=q,
+    )
+    return PaginatedContactsResponse(
+        items=[ContactResponse.model_validate(c) for c in items],
+        total=total,
+        page=1 if all else page,
+        page_size=len(items),
+        truncated=truncated,
+    )
 
 
 # ── GET SINGLE ────────────────────────────────────────────────────────────────

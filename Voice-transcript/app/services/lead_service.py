@@ -1,8 +1,8 @@
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import delete as sql_delete, update as sql_update
-from typing import Optional, List, Dict
+from sqlalchemy import delete as sql_delete, update as sql_update, func, or_
+from typing import Optional, List, Dict, Tuple
 from uuid import UUID
 from datetime import datetime
 import pandas as pd
@@ -14,6 +14,12 @@ from app.models.base import (
     InboundCallNotification, UnknownInbound,
 )
 from app.services import dashboard_service
+
+# Hard upper bound on rows returned by a single list response.
+# When the caller asks for "All" (all_mode=True), the server returns at most
+# this many rows in canonical order and sets truncated=True if the true total
+# exceeded the cap. See spec 023, FR-009.
+LIST_HARD_CAP = 1000
 
 
 # =========================
@@ -290,16 +296,101 @@ class LeadService:
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
         return lead
 
-    # ── 4. LIST LEADS ────────────────────────────────────────────────────────
+    # ── 4. LIST LEADS (paginated, feature 023) ───────────────────────────────
 
     @staticmethod
-    async def list_leads(db: AsyncSession, campaign_id: UUID, current_user: User) -> list:
-        result = await db.execute(
-            select(Lead)
-            .where(Lead.campaign_id == campaign_id, Lead.org_id == current_user.org_id)
-            .order_by(Lead.created_at.asc())
+    def _apply_lead_search_filter(stmt, q: Optional[str]):
+        """Apply case-insensitive ILIKE filter over name/email/phone if q is set."""
+        if q and q.strip():
+            pattern = f"%{q.strip()}%"
+            stmt = stmt.where(
+                or_(
+                    Lead.name.ilike(pattern),
+                    Lead.email.ilike(pattern),
+                    Lead.phone_number.ilike(pattern),
+                )
+            )
+        return stmt
+
+    @staticmethod
+    async def _paginate_leads(
+        db: AsyncSession,
+        base_filter,
+        page: int,
+        page_size: int,
+        all_mode: bool,
+        q: Optional[str],
+    ) -> Tuple[List[Lead], int, bool]:
+        """Shared pagination/sort/count helper for both campaign-scoped and org-scoped lists.
+
+        Canonical order: created_at DESC, lead_id ASC (deterministic tiebreaker).
+        Cap: at most LIST_HARD_CAP rows returned per response (regardless of mode).
+        """
+        # Total count of rows matching the scope + optional search filter,
+        # independent of page/cap. See data-model.md INV-3.
+        count_stmt = LeadService._apply_lead_search_filter(
+            select(func.count()).select_from(Lead).where(base_filter), q
         )
-        return result.scalars().all()
+        total = (await db.execute(count_stmt)).scalar_one()
+
+        # Items query — ordered, sliced.
+        items_stmt = LeadService._apply_lead_search_filter(
+            select(Lead).where(base_filter).order_by(Lead.created_at.desc(), Lead.lead_id.asc()),
+            q,
+        )
+        if all_mode:
+            items_stmt = items_stmt.limit(LIST_HARD_CAP)
+        else:
+            effective_size = max(1, min(page_size, LIST_HARD_CAP))
+            offset = (max(1, page) - 1) * effective_size
+            items_stmt = items_stmt.limit(effective_size).offset(offset)
+
+        items = (await db.execute(items_stmt)).scalars().all()
+        truncated = bool(all_mode and total > LIST_HARD_CAP)
+        return list(items), int(total), truncated
+
+    @staticmethod
+    async def list_leads(
+        db: AsyncSession,
+        campaign_id: UUID,
+        current_user: User,
+        page: int = 1,
+        page_size: int = 50,
+        all_mode: bool = False,
+        q: Optional[str] = None,
+    ) -> Tuple[List[Lead], int, bool]:
+        """List leads in one campaign, paginated. Returns (items, total, truncated).
+
+        Raises 404 if the campaign is not visible to the caller's org.
+        """
+        campaign = (await db.execute(
+            select(Campaign).where(
+                Campaign.campaign_id == campaign_id,
+                Campaign.org_id == current_user.org_id,
+            )
+        )).scalars().first()
+        if not campaign:
+            raise HTTPException(status_code=404, detail="Campaign not found.")
+
+        base_filter = (Lead.campaign_id == campaign_id) & (Lead.org_id == current_user.org_id)
+        return await LeadService._paginate_leads(
+            db, base_filter, page, page_size, all_mode, q
+        )
+
+    @staticmethod
+    async def list_leads_for_org(
+        db: AsyncSession,
+        current_user: User,
+        page: int = 1,
+        page_size: int = 50,
+        all_mode: bool = False,
+        q: Optional[str] = None,
+    ) -> Tuple[List[Lead], int, bool]:
+        """List leads across all campaigns in the caller's org, paginated."""
+        base_filter = Lead.org_id == current_user.org_id
+        return await LeadService._paginate_leads(
+            db, base_filter, page, page_size, all_mode, q
+        )
 
     # ── 5. UPDATE LEAD STATUS ────────────────────────────────────────────────
 

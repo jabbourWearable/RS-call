@@ -137,6 +137,11 @@ async def root():
     }
 
 
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
 # ── Browser Call Test Page ────────────────────────────────────────
 @app.get("/test-call")
 async def test_call_page():
