@@ -278,7 +278,7 @@ class CampaignService:
     @staticmethod
     async def get_campaign_overview(db: AsyncSession, campaign_id: UUID, current_user: User) -> dict:
         # Cache-aside (feature 021-redis-cache-and-lock, FR-004):
-        # 900-second (15-minute) staleness; explicit invalidation on every
+        # 1800-second (30-minute) staleness; explicit invalidation on every
         # campaign edit + every lead/call write for this campaign keeps the
         # cache fresh, so the long TTL is a safety-net only.
         cache_key = _campaign_overview_key(current_user.org_id, campaign_id)
@@ -288,7 +288,7 @@ class CampaignService:
 
         return await cache_helper.get_or_set(
             cache_key,
-            ttl_seconds=900,
+            ttl_seconds=1800,
             loader=_load,
             expected_org_id=str(current_user.org_id),
         )
@@ -390,7 +390,7 @@ class CampaignService:
     async def list_all_overviews(db: AsyncSession, current_user: User) -> list:
         """Returns settings + full stats for every campaign in the org in one shot."""
         # Cache-aside (feature 021-redis-cache-and-lock, FR-004):
-        # 900-second (15-minute) staleness; same invalidation triggers as the
+        # 1800-second (30-minute) staleness; same invalidation triggers as the
         # per-campaign overview (any campaign edit/create/delete + any
         # lead/call write invalidates the list view).
         cache_key = _campaigns_overviews_key(current_user.org_id)
@@ -400,7 +400,7 @@ class CampaignService:
 
         return await cache_helper.get_or_set(
             cache_key,
-            ttl_seconds=900,
+            ttl_seconds=1800,
             loader=_load,
             # The cached list is a JSON array, not an object — the helper's
             # org_id defense-in-depth check trusts the key shape in that case.

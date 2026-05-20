@@ -51,7 +51,7 @@ async def get_overview(db: AsyncSession, current_user: User) -> dict:
 
     return await cache_helper.get_or_set(
         cache_key,
-        ttl_seconds=900,
+        ttl_seconds=1800,
         loader=_load,
         expected_org_id=str(current_user.org_id),
     )

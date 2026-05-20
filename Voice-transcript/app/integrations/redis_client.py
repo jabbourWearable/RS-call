@@ -31,7 +31,7 @@ arq_pool: Optional[ArqRedis] = None
 
 
 def _arq_redis_settings_from_url(url: str) -> RedisSettings:
-    """Parse ``redis://host:port/db`` into arq's :class:`RedisSettings`."""
+    """Parse ``redis://`` or ``rediss://`` into arq's :class:`RedisSettings`."""
     from urllib.parse import urlparse
 
     parsed = urlparse(url)
@@ -39,7 +39,13 @@ def _arq_redis_settings_from_url(url: str) -> RedisSettings:
     port = parsed.port or 6379
     database = int(parsed.path.lstrip("/")) if parsed.path and parsed.path != "/" else 0
     password = parsed.password
-    return RedisSettings(host=host, port=port, database=database, password=password)
+    return RedisSettings(
+        host=host,
+        port=port,
+        database=database,
+        password=password,
+        ssl=parsed.scheme == "rediss",
+    )
 
 
 async def init_redis_clients() -> None:
