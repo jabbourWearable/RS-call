@@ -229,25 +229,51 @@
                     </tbody>
                 </table>
             </div>
+            @if (truncated) {
+                <div class="mx-[25px] mt-[14px] mb-0 bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-[14px] py-[10px] text-sm dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300">
+                    {{ 'LEADS.TRUNCATION_BANNER' | translate:{ cap: pageSizeCap, total: total } }}
+                </div>
+            }
             <div class="px-[25px] pt-[14px] flex flex-wrap items-center justify-between gap-[12px]">
                 <p class="!mb-0 text-sm text-gray-500">
-                    {{ 'LEADS.SHOWING' | translate }} {{ filteredLeads.length }} {{ 'LEADS.OF' | translate }} {{ allLeads.length }} {{ 'LEADS.LEADS_LABEL' | translate }}
+                    {{ 'LEADS.SHOWING_OF' | translate:{ shown: pagedLeads.length, total: total } }}
                 </p>
-                @if (totalPages > 1) {
-                    <div class="flex items-center gap-[6px]">
-                        <button type="button" class="w-[30px] h-[30px] rounded border border-gray-200 dark:border-[#172036] flex items-center justify-center text-gray-500 hover:bg-primary-50 hover:text-primary-500 disabled:opacity-40" [disabled]="currentPage === 1" (click)="goToPage(currentPage - 1)">
-                            <i class="material-symbols-outlined !text-[16px]">chevron_left</i>
-                        </button>
-                        @for (p of [].constructor(totalPages); track $index) {
-                            <button type="button" [class]="'w-[30px] h-[30px] rounded border text-sm font-medium ' + ($index + 1 === currentPage ? 'bg-primary-500 text-white border-primary-500' : 'border-gray-200 dark:border-[#172036] text-gray-500 hover:bg-primary-50 hover:text-primary-500')" (click)="goToPage($index + 1)">
-                                {{ $index + 1 }}
+                <div class="flex flex-wrap items-center gap-[10px]">
+                    <label class="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-[6px]">
+                        <span>{{ 'LEADS.PAGE_SIZE_LABEL' | translate }}</span>
+                        <select
+                            [ngModel]="pageSize"
+                            (ngModelChange)="onPageSizeChange($event)"
+                            name="pageSizeSelector"
+                            class="h-[30px] rounded border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#15203c] px-[8px] text-sm outline-0 cursor-pointer focus:border-primary-500"
+                        >
+                            @for (opt of pageSizeOptions; track opt) {
+                                <option [ngValue]="opt">
+                                    @if (opt === 'all') {
+                                        {{ 'LEADS.PAGE_SIZE_ALL' | translate }}
+                                    } @else {
+                                        {{ opt }}
+                                    }
+                                </option>
+                            }
+                        </select>
+                    </label>
+                    @if (pageSize !== 'all' && totalPages > 1) {
+                        <div class="flex items-center gap-[6px]">
+                            <button type="button" class="w-[30px] h-[30px] rounded border border-gray-200 dark:border-[#172036] flex items-center justify-center text-gray-500 hover:bg-primary-50 hover:text-primary-500 disabled:opacity-40" [disabled]="currentPage === 1" (click)="goToPage(currentPage - 1)">
+                                <i class="material-symbols-outlined !text-[16px]">chevron_left</i>
                             </button>
-                        }
-                        <button type="button" class="w-[30px] h-[30px] rounded border border-gray-200 dark:border-[#172036] flex items-center justify-center text-gray-500 hover:bg-primary-50 hover:text-primary-500 disabled:opacity-40" [disabled]="currentPage === totalPages" (click)="goToPage(currentPage + 1)">
-                            <i class="material-symbols-outlined !text-[16px]">chevron_right</i>
-                        </button>
-                    </div>
-                }
+                            @for (p of pageWindow; track p) {
+                                <button type="button" [class]="'w-[30px] h-[30px] rounded border text-sm font-medium ' + (p === currentPage ? 'bg-primary-500 text-white border-primary-500' : 'border-gray-200 dark:border-[#172036] text-gray-500 hover:bg-primary-50 hover:text-primary-500')" (click)="goToPage(p)">
+                                    {{ p }}
+                                </button>
+                            }
+                            <button type="button" class="w-[30px] h-[30px] rounded border border-gray-200 dark:border-[#172036] flex items-center justify-center text-gray-500 hover:bg-primary-50 hover:text-primary-500 disabled:opacity-40" [disabled]="currentPage === totalPages" (click)="goToPage(currentPage + 1)">
+                                <i class="material-symbols-outlined !text-[16px]">chevron_right</i>
+                            </button>
+                        </div>
+                    }
+                </div>
             </div>
         }
     </div>

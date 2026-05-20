@@ -1,14 +1,18 @@
 from uuid import UUID
-from typing import Optional, List
+from typing import Optional, List, Tuple
 import pandas as pd
 import io
 
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy import func, or_
 
 from app.models.base import Contact, User
 from app.services import dashboard_service
+
+# Same hard cap as the leads list — see spec 023, FR-009.
+LIST_HARD_CAP = 1000
 
 
 class ContactService:
@@ -157,19 +161,52 @@ class ContactService:
             "errors": errors[:50],
         }
 
-    # ── LIST ──────────────────────────────────────────────────────────────────
+    # ── LIST (paginated, feature 023) ─────────────────────────────────────────
 
     @staticmethod
     async def list_contacts(
         db: AsyncSession,
         current_user: User,
-    ) -> List[Contact]:
-        result = await db.execute(
-            select(Contact)
-            .where(Contact.org_id == current_user.org_id)
-            .order_by(Contact.created_at.asc())
+        page: int = 1,
+        page_size: int = 50,
+        all_mode: bool = False,
+        q: Optional[str] = None,
+    ) -> Tuple[List[Contact], int, bool]:
+        """List contacts for the caller's org, paginated. Returns (items, total, truncated).
+
+        Canonical order: created_at DESC, contact_id ASC (deterministic tiebreaker).
+        """
+        base_filter = Contact.org_id == current_user.org_id
+
+        def with_search(stmt):
+            if q and q.strip():
+                pattern = f"%{q.strip()}%"
+                return stmt.where(
+                    or_(
+                        Contact.name.ilike(pattern),
+                        Contact.email.ilike(pattern),
+                        Contact.phone_number.ilike(pattern),
+                    )
+                )
+            return stmt
+
+        count_stmt = with_search(select(func.count()).select_from(Contact).where(base_filter))
+        total = (await db.execute(count_stmt)).scalar_one()
+
+        items_stmt = with_search(
+            select(Contact).where(base_filter)
+            .order_by(Contact.created_at.desc(), Contact.contact_id.asc())
         )
-        return result.scalars().all()
+        if all_mode:
+            items_stmt = items_stmt.limit(LIST_HARD_CAP)
+        else:
+            effective_size = max(1, min(page_size, LIST_HARD_CAP))
+            offset = (max(1, page) - 1) * effective_size
+            items_stmt = items_stmt.limit(effective_size).offset(offset)
+
+        items = (await db.execute(items_stmt)).scalars().all()
+        truncated = bool(all_mode and total > LIST_HARD_CAP)
+        return list(items), int(total), truncated
 
     # ── GET SINGLE ────────────────────────────────────────────────────────────
 

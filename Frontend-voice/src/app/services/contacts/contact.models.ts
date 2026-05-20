@@ -41,3 +41,17 @@ export interface ContactUploadResponse {
     skipped: number;
     errors: string[];
 }
+
+// ─── Pagination (feature 023) ────────────────────────────────────────────────
+// Re-export the shared shapes from the leads models module so both lists agree
+// on the wire contract without duplicating the type definitions.
+
+export type { Paginated, PageSizeChoice } from '../leads/lead.models';
+export { PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE, PAGE_SIZE_CAP } from '../leads/lead.models';
+
+export interface ListContactsParams {
+    page?: number;
+    pageSize?: number;
+    all?: boolean;
+    q?: string;
+}

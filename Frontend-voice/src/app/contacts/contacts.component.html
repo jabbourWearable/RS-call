@@ -161,7 +161,7 @@
                     </thead>
                     <tbody class="text-black dark:text-white">
 
-                        @if (filteredContacts.length === 0) {
+                        @if (pagedContacts.length === 0) {
                             <tr>
                                 <td [attr.colspan]="5 + visibleExtraKeys.length" class="text-center text-gray-400 py-[30px] px-[20px]">
                                     {{ 'CONTACTS.EMPTY' | translate }}
@@ -169,7 +169,7 @@
                             </tr>
                         }
 
-                        @for (contact of filteredContacts; track contact.contact_id) {
+                        @for (contact of pagedContacts; track contact.contact_id) {
                             <tr>
                                 <td class="ltr:text-left rtl:text-right whitespace-nowrap px-[20px] py-[14px] md:ltr:first:pl-[25px] md:rtl:first:pr-[25px] border-b border-gray-100 dark:border-[#172036]">
                                     <div class="flex items-center gap-[10px]">
@@ -209,8 +209,51 @@
                 </table>
             </div>
 
-            <div class="px-[25px] pt-[12px] md:pt-[14px]">
-                <p class="!mb-0 text-sm text-gray-500">{{ 'CONTACTS.SHOWING' | translate }} {{ filteredContacts.length }} {{ 'CONTACTS.OF' | translate }} {{ contacts.length }} {{ 'CONTACTS.CONTACTS_LABEL' | translate }}</p>
+            @if (truncated) {
+                <div class="mx-[25px] mt-[14px] mb-0 bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-[14px] py-[10px] text-sm dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-300">
+                    {{ 'CONTACTS.TRUNCATION_BANNER' | translate:{ cap: pageSizeCap, total: total } }}
+                </div>
+            }
+            <div class="px-[25px] pt-[14px] flex flex-wrap items-center justify-between gap-[12px]">
+                <p class="!mb-0 text-sm text-gray-500">
+                    {{ 'CONTACTS.SHOWING_OF' | translate:{ shown: pagedContacts.length, total: total } }}
+                </p>
+                <div class="flex flex-wrap items-center gap-[10px]">
+                    <label class="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-[6px]">
+                        <span>{{ 'CONTACTS.PAGE_SIZE_LABEL' | translate }}</span>
+                        <select
+                            [ngModel]="pageSize"
+                            (ngModelChange)="onPageSizeChange($event)"
+                            name="pageSizeSelector"
+                            class="h-[30px] rounded border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#15203c] px-[8px] text-sm outline-0 cursor-pointer focus:border-primary-500"
+                        >
+                            @for (opt of pageSizeOptions; track opt) {
+                                <option [ngValue]="opt">
+                                    @if (opt === 'all') {
+                                        {{ 'CONTACTS.PAGE_SIZE_ALL' | translate }}
+                                    } @else {
+                                        {{ opt }}
+                                    }
+                                </option>
+                            }
+                        </select>
+                    </label>
+                    @if (pageSize !== 'all' && totalPages > 1) {
+                        <div class="flex items-center gap-[6px]">
+                            <button type="button" class="w-[30px] h-[30px] rounded border border-gray-200 dark:border-[#172036] flex items-center justify-center text-gray-500 hover:bg-primary-50 hover:text-primary-500 disabled:opacity-40" [disabled]="currentPage === 1" (click)="goToPage(currentPage - 1)">
+                                <i class="material-symbols-outlined !text-[16px]">chevron_left</i>
+                            </button>
+                            @for (p of pageWindow; track p) {
+                                <button type="button" [class]="'w-[30px] h-[30px] rounded border text-sm font-medium ' + (p === currentPage ? 'bg-primary-500 text-white border-primary-500' : 'border-gray-200 dark:border-[#172036] text-gray-500 hover:bg-primary-50 hover:text-primary-500')" (click)="goToPage(p)">
+                                    {{ p }}
+                                </button>
+                            }
+                            <button type="button" class="w-[30px] h-[30px] rounded border border-gray-200 dark:border-[#172036] flex items-center justify-center text-gray-500 hover:bg-primary-50 hover:text-primary-500 disabled:opacity-40" [disabled]="currentPage === totalPages" (click)="goToPage(currentPage + 1)">
+                                <i class="material-symbols-outlined !text-[16px]">chevron_right</i>
+                            </button>
+                        </div>
+                    }
+                </div>
             </div>
         }
     </div>

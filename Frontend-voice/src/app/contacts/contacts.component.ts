@@ -1,9 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FileUploadModule } from '@iplab/ngx-file-upload';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { BehaviorSubject, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { ContactService } from '../services/contacts/contact.service';
 import {
@@ -12,9 +15,23 @@ import {
     ContactUpdateRequest,
     ContactPreviewColumnsResponse,
     ContactUploadResponse,
+    PageSizeChoice,
+    Paginated,
+    ListContactsParams,
+    PAGE_SIZE_OPTIONS,
+    DEFAULT_PAGE_SIZE,
+    PAGE_SIZE_CAP,
 } from '../services/contacts/contact.models';
 
 const LS_EXTRA_COLS_KEY = 'contacts_visible_extra_cols';
+const LS_PAGE_SIZE_KEY  = 'kolligent.contacts.pageSize';
+
+interface ContactFetchTrigger {
+    page: number;
+    pageSize: PageSizeChoice;
+    q: string;
+    nonce: number;
+}
 
 @Component({
     selector: 'app-contacts',
@@ -24,38 +41,45 @@ const LS_EXTRA_COLS_KEY = 'contacts_visible_extra_cols';
 })
 export class CContactsComponent implements OnInit {
 
-    // ─── State ───────────────────────────────────────────────────────────────────
+    // ─── Server-driven list state (feature 023) ──────────────────────────────────
 
-    contacts: Contact[] = [];
-    filteredContacts: Contact[] = [];
+    pagedContacts: Contact[] = [];
+    total = 0;
+    truncated = false;
+
+    pageSize: PageSizeChoice = this.readPersistedPageSize();
+    currentPage = 1;
     searchQuery = '';
+
+    readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+    readonly pageSizeCap = PAGE_SIZE_CAP;
 
     isLoading = false;
     errorMessage = '';
     successMessage = '';
 
+    private readonly trigger$ = new BehaviorSubject<ContactFetchTrigger | null>(null);
+    private fetchNonce = 0;
+
     // ─── Extra Data Columns ───────────────────────────────────────────────────────
 
-    /** All unique extra_data keys found across all contacts */
+    private seenExtraKeys = new Set<string>();
     allExtraKeys: string[] = [];
-    /** Keys currently shown as table columns */
     visibleExtraKeys: string[] = [];
-    /** Whether the column picker dropdown is open */
     showColumnPicker = false;
 
-    // ─── Single Contact Form Dialog ───────────────────────────────────────────────
+    // ─── Single Contact Form Dialog (unchanged) ───────────────────────────────────
 
     showFormDialog = false;
     isEditMode = false;
     editingContactId: string | null = null;
 
     formData: ContactCreateRequest = { name: '', phone_number: '', email: '' };
-    /** Dynamic extra_data rows: [{key, value}] */
     formExtraData: { key: string; value: string }[] = [];
     formErrors: { name?: string; email?: string } = {};
     formSubmitting = false;
 
-    // ─── Upload Dialog ────────────────────────────────────────────────────────────
+    // ─── Upload Dialog (unchanged) ────────────────────────────────────────────────
 
     showUploadDialog = false;
     uploadStep: 1 | 2 = 1;
@@ -78,55 +102,136 @@ export class CContactsComponent implements OnInit {
     deletingContactId: string | null = null;
     deleteSubmitting = false;
 
-    // ─── Constructor ──────────────────────────────────────────────────────────────
+    private readonly destroyRef = inject(DestroyRef);
 
     constructor(
         private contactService: ContactService,
-        private translate: TranslateService
-    ) {}
-
-    ngOnInit(): void {
-        this.loadContacts();
+        private translate: TranslateService,
+    ) {
+        this.trigger$
+            .pipe(
+                debounceTime(120),
+                distinctUntilChanged((a, b) =>
+                    a !== null && b !== null
+                    && a.page === b.page && a.pageSize === b.pageSize
+                    && a.q === b.q && a.nonce === b.nonce,
+                ),
+                tap(() => { this.isLoading = true; this.errorMessage = ''; }),
+                switchMap((t) => {
+                    if (t === null) { return of(null); }
+                    const params = this.toParams(t);
+                    return this.contactService.listContacts(params).pipe(
+                        catchError((err) => {
+                            this.errorMessage = this.extractError(err);
+                            this.isLoading = false;
+                            return of(null);
+                        }),
+                    );
+                }),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe((res: Paginated<Contact> | null) => {
+                if (res === null) { return; }
+                this.applyPage(res);
+                this.isLoading = false;
+            });
     }
 
-    // ─── Load Contacts ────────────────────────────────────────────────────────────
+    ngOnInit(): void {
+        this.fetch();
+    }
 
-    loadContacts(): void {
-        this.isLoading = true;
-        this.errorMessage = '';
-        this.contactService.listContacts().subscribe({
-            next: (data) => {
-                this.contacts = data;
-                this.computeExtraKeys();
-                this.applySearch();
-                this.isLoading = false;
-            },
-            error: (err) => {
-                this.errorMessage = err?.error?.detail ?? this.translate.instant('CONTACTS.ERROR_LOAD');
-                this.isLoading = false;
-            }
+    // ─── Triggers ────────────────────────────────────────────────────────────────
+
+    onSearch(): void {
+        this.currentPage = 1;
+        this.fetch();
+    }
+
+    onPageSizeChange(choice: PageSizeChoice | string): void {
+        const next: PageSizeChoice = choice === 'all'
+            ? 'all'
+            : (Number(choice) as PageSizeChoice);
+        const oldSize = this.pageSize === 'all' ? PAGE_SIZE_CAP : this.pageSize;
+        const firstVisibleIndex = (this.currentPage - 1) * oldSize;
+
+        this.pageSize = next;
+        this.persistPageSize();
+
+        if (next === 'all') {
+            this.currentPage = 1;
+        } else {
+            this.currentPage = Math.max(1, Math.floor(firstVisibleIndex / next) + 1);
+        }
+        this.fetch();
+    }
+
+    goToPage(page: number): void {
+        if (page < 1 || page > this.totalPages) { return; }
+        this.currentPage = page;
+        this.fetch();
+    }
+
+    private refresh(): void {
+        this.fetchNonce += 1;
+        this.fetch();
+    }
+
+    private fetch(): void {
+        this.trigger$.next({
+            page: this.currentPage,
+            pageSize: this.pageSize,
+            q: this.searchQuery,
+            nonce: this.fetchNonce,
         });
+    }
+
+    private toParams(t: ContactFetchTrigger): ListContactsParams {
+        const params: ListContactsParams = {};
+        if (t.pageSize === 'all') {
+            params.all = true;
+        } else {
+            params.page = t.page;
+            params.pageSize = t.pageSize;
+        }
+        if (t.q && t.q.trim()) { params.q = t.q.trim(); }
+        return params;
+    }
+
+    private applyPage(res: Paginated<Contact>): void {
+        this.pagedContacts = res.items;
+        this.total = res.total;
+        this.truncated = res.truncated;
+        this.currentPage = res.page;
+        this.computeExtraKeys();
+    }
+
+    get totalPages(): number {
+        if (this.pageSize === 'all') { return 1; }
+        const size = this.pageSize;
+        return Math.max(1, Math.ceil(this.total / size));
+    }
+
+    get pageWindow(): number[] {
+        const total = this.totalPages;
+        if (total <= 7) { return Array.from({ length: total }, (_, i) => i + 1); }
+        const cur = this.currentPage;
+        const set = new Set<number>([1, 2, total - 1, total, cur - 1, cur, cur + 1]);
+        return Array.from(set).filter(n => n >= 1 && n <= total).sort((a, b) => a - b);
     }
 
     // ─── Extra Data Column Management ────────────────────────────────────────────
 
     private computeExtraKeys(): void {
-        const keySet = new Set<string>();
-        this.contacts.forEach(c => {
-            if (c.extra_data) {
-                Object.keys(c.extra_data).forEach(k => keySet.add(k));
-            }
+        this.pagedContacts.forEach(c => {
+            if (c.extra_data) { Object.keys(c.extra_data).forEach(k => this.seenExtraKeys.add(k)); }
         });
-        this.allExtraKeys = Array.from(keySet).sort();
-
-        // Restore persisted selection, keeping only keys that still exist
+        this.allExtraKeys = Array.from(this.seenExtraKeys).sort();
         const saved = this.loadPersistedCols();
-        this.visibleExtraKeys = saved.filter(k => keySet.has(k));
+        this.visibleExtraKeys = saved.filter(k => this.seenExtraKeys.has(k));
     }
 
-    isExtraKeyVisible(key: string): boolean {
-        return this.visibleExtraKeys.includes(key);
-    }
+    isExtraKeyVisible(key: string): boolean { return this.visibleExtraKeys.includes(key); }
 
     toggleExtraColumn(key: string): void {
         if (this.isExtraKeyVisible(key)) {
@@ -151,21 +256,17 @@ export class CContactsComponent implements OnInit {
         try { return JSON.parse(localStorage.getItem(LS_EXTRA_COLS_KEY) ?? '[]'); } catch { return []; }
     }
 
-    // ─── Search ───────────────────────────────────────────────────────────────────
-
-    applySearch(): void {
-        const q = this.searchQuery.toLowerCase().trim();
-        this.filteredContacts = q
-            ? this.contacts.filter(c =>
-                c.name.toLowerCase().includes(q) ||
-                (c.email ?? '').toLowerCase().includes(q) ||
-                (c.phone_number ?? '').includes(q)
-              )
-            : [...this.contacts];
+    private readPersistedPageSize(): PageSizeChoice {
+        try {
+            const raw = localStorage.getItem(LS_PAGE_SIZE_KEY);
+            if (raw === 'all') { return 'all'; }
+            const n = Number(raw);
+            if (n === 10 || n === 50 || n === 100) { return n; }
+        } catch {}
+        return DEFAULT_PAGE_SIZE;
     }
-
-    onSearch(): void {
-        this.applySearch();
+    private persistPageSize(): void {
+        try { localStorage.setItem(LS_PAGE_SIZE_KEY, String(this.pageSize)); } catch {}
     }
 
     // ─── Form Dialog ──────────────────────────────────────────────────────────────
@@ -186,9 +287,8 @@ export class CContactsComponent implements OnInit {
         this.formData = {
             name: contact.name,
             phone_number: contact.phone_number ?? '',
-            email: contact.email ?? ''
+            email: contact.email ?? '',
         };
-        // Populate dynamic extra_data rows from existing contact data
         this.formExtraData = contact.extra_data
             ? Object.entries(contact.extra_data).map(([key, value]) => ({
                 key,
@@ -205,22 +305,14 @@ export class CContactsComponent implements OnInit {
         this.formErrors = {};
     }
 
-    // ─── Dynamic Extra Data Rows ──────────────────────────────────────────────────
-
-    addExtraField(): void {
-        this.formExtraData.push({ key: '', value: '' });
-    }
-
-    removeExtraField(index: number): void {
-        this.formExtraData.splice(index, 1);
-    }
+    addExtraField(): void { this.formExtraData.push({ key: '', value: '' }); }
+    removeExtraField(index: number): void { this.formExtraData.splice(index, 1); }
 
     private buildExtraData(): Record<string, unknown> | undefined {
         const filtered = this.formExtraData.filter(row => row.key.trim());
         if (filtered.length === 0) { return undefined; }
         const result: Record<string, unknown> = {};
         filtered.forEach(row => {
-            // Try to parse numbers/booleans, otherwise keep as string
             const v = row.value.trim();
             if (v === 'true') { result[row.key.trim()] = true; }
             else if (v === 'false') { result[row.key.trim()] = false; }
@@ -229,8 +321,6 @@ export class CContactsComponent implements OnInit {
         });
         return result;
     }
-
-    // ─── Validate & Submit Form ───────────────────────────────────────────────────
 
     validateForm(): boolean {
         this.formErrors = {};
@@ -264,12 +354,9 @@ export class CContactsComponent implements OnInit {
                     this.successMessage = this.translate.instant('CONTACTS.SUCCESS_UPDATED');
                     this.formSubmitting = false;
                     this.showFormDialog = false;
-                    this.loadContacts();
+                    this.refresh();
                 },
-                error: (err) => {
-                    this.errorMessage = this.extractError(err);
-                    this.formSubmitting = false;
-                }
+                error: (err) => { this.errorMessage = this.extractError(err); this.formSubmitting = false; },
             });
         } else {
             this.contactService.createContact(payload).subscribe({
@@ -277,12 +364,10 @@ export class CContactsComponent implements OnInit {
                     this.successMessage = this.translate.instant('CONTACTS.SUCCESS_CREATED');
                     this.formSubmitting = false;
                     this.showFormDialog = false;
-                    this.loadContacts();
+                    this.currentPage = 1;
+                    this.refresh();
                 },
-                error: (err) => {
-                    this.errorMessage = this.extractError(err);
-                    this.formSubmitting = false;
-                }
+                error: (err) => { this.errorMessage = this.extractError(err); this.formSubmitting = false; },
             });
         }
     }
@@ -308,17 +393,17 @@ export class CContactsComponent implements OnInit {
                 this.showDeleteConfirm = false;
                 this.deletingContactId = null;
                 this.deleteSubmitting = false;
-                this.loadContacts();
+                this.refresh();
             },
             error: (err) => {
                 this.errorMessage = this.extractError(err);
                 this.showDeleteConfirm = false;
                 this.deleteSubmitting = false;
-            }
+            },
         });
     }
 
-    // ─── Upload Dialog ────────────────────────────────────────────────────────────
+    // ─── Upload Dialog (unchanged) ────────────────────────────────────────────────
 
     openUploadDialog(): void {
         this.showUploadDialog = true;
@@ -366,7 +451,7 @@ export class CContactsComponent implements OnInit {
             error: (err) => {
                 this.fileError = this.extractError(err);
                 this.previewLoading = false;
-            }
+            },
         });
     }
 
@@ -382,17 +467,18 @@ export class CContactsComponent implements OnInit {
             this.selectedFile,
             this.mappedNameColumn,
             this.mappedPhoneColumn || undefined,
-            this.mappedEmailColumn || undefined
+            this.mappedEmailColumn || undefined,
         ).subscribe({
             next: (result) => {
                 this.uploadResult = result;
                 this.uploadSubmitting = false;
-                this.loadContacts();
+                this.currentPage = 1;
+                this.refresh();
             },
             error: (err) => {
                 this.mappingError = this.extractError(err);
                 this.uploadSubmitting = false;
-            }
+            },
         });
     }
 

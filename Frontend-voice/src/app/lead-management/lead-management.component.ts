@@ -275,10 +275,13 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     private loadLeads(campaignId: string): void {
         this.isLoadingLeads = true;
         this.leadsError = '';
-        this.leadService.listLeads(campaignId)
+        // Lead-management needs the full lead set for in-view navigation. Use the "All"
+        // mode (server hard-caps at 1000, which is acceptable for this view). See spec 023.
+        this.leadService.listLeads(campaignId, { all: true })
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (leads) => {
+                next: (res) => {
+                    const leads = res.items;
                     const campaignName = this.campaigns.find(c => c.campaign_id === campaignId)?.name ?? '';
                     this.allLeads = leads.map(l => this.mapLeadToItem(l, campaignId, campaignName));
                     this.filterLeadsByCampaign();

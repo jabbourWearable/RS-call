@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, Response
+from fastapi import APIRouter, Depends, Query, UploadFile, File, Form, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 from uuid import UUID
 from datetime import datetime
@@ -69,6 +69,34 @@ class LeadBriefingResponse(BaseModel):
     generated_at: datetime
     generated_by: UUID
     model_config = {"from_attributes": True}
+
+
+# ── Paginated list envelope (feature 023) ─────────────────────────────────────
+
+class PaginatedLeadsResponse(BaseModel):
+    items: List[LeadResponse]
+    total: int = Field(..., ge=0, description="True count of matching rows in scope, ignoring page/cap.")
+    page: int = Field(..., ge=1)
+    page_size: int = Field(..., ge=0, description="Rows actually returned in items (<= 1000).")
+    truncated: bool = Field(..., description="True iff client asked all=true AND total > 1000.")
+
+
+def _build_paginated_leads(
+    items: List[Any],
+    total: int,
+    truncated: bool,
+    *,
+    page: int,
+    all_mode: bool,
+) -> PaginatedLeadsResponse:
+    """Convert (items, total, truncated) from the service into the response envelope."""
+    return PaginatedLeadsResponse(
+        items=[LeadResponse.model_validate(lead, from_attributes=True) for lead in items],
+        total=total,
+        page=1 if all_mode else page,
+        page_size=len(items),
+        truncated=truncated,
+    )
 
 
 
@@ -157,22 +185,66 @@ async def create_lead_manual(
     )
 
 
-# ── LIST LEADS ────────────────────────────────────────────────────────────────
+# ── LIST LEADS (paginated, feature 023) ──────────────────────────────────────
 
-@router.get("/{campaign_id}", status_code=200)
+@router.get(
+    "/",
+    response_model=PaginatedLeadsResponse,
+    summary="List all leads across the caller's org (paginated, newest first)",
+)
+async def list_leads_for_org(
+    page: int = Query(1, ge=1, description="1-indexed page number. Ignored when all=true."),
+    page_size: int = Query(50, ge=1, le=1000, description="Rows per page (hard-capped at 1000)."),
+    all: bool = Query(False, description="Return up to 1000 rows in canonical order (cap)."),
+    q: Optional[str] = Query(None, description="Optional case-insensitive substring over name/email/phone."),
+    db: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """List leads across all campaigns in the caller's organization, paginated.
+
+    Canonical order: created_at DESC, lead_id ASC. When `all=true`, returns up
+    to 1000 rows and sets `truncated=true` iff the true total exceeded the cap.
+    """
+    items, total, truncated = await LeadService.list_leads_for_org(
+        db=db,
+        current_user=current_user,
+        page=page,
+        page_size=page_size,
+        all_mode=all,
+        q=q,
+    )
+    return _build_paginated_leads(items, total, truncated, page=page, all_mode=all)
+
+
+@router.get(
+    "/{campaign_id}",
+    response_model=PaginatedLeadsResponse,
+    summary="List leads in one campaign (paginated, newest first)",
+)
 async def list_leads(
     campaign_id: UUID,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=1000),
+    all: bool = Query(False),
+    q: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),         # 🔒 any logged in user
 ):
+    """List leads in a single campaign, paginated.
+
+    Returns 404 if the campaign does not belong to the caller's org.
+    Same wire shape as `GET /leads/`.
     """
-    Returns all leads for a campaign ordered by creation date.
-    """
-    return await LeadService.list_leads(
+    items, total, truncated = await LeadService.list_leads(
         db=db,
         campaign_id=campaign_id,
-        current_user=current_user
+        current_user=current_user,
+        page=page,
+        page_size=page_size,
+        all_mode=all,
+        q=q,
     )
+    return _build_paginated_leads(items, total, truncated, page=page, all_mode=all)
 
 
 # ── UPDATE LEAD ───────────────────────────────────────────────────────────────

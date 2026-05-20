@@ -193,7 +193,11 @@
     "ERROR_EMAIL_INVALID": "يرجى إدخال بريد إلكتروني صحيح.",
     "ERROR_NAME_COL_REQUIRED": "يجب تحديد عمود الاسم.",
     "COLUMN_PICKER_TITLE": "إظهار/إخفاء الأعمدة الإضافية",
-    "NO_EXTRA_COLUMNS": "لا توجد أعمدة بيانات إضافية متاحة."
+    "NO_EXTRA_COLUMNS": "لا توجد أعمدة بيانات إضافية متاحة.",
+    "PAGE_SIZE_LABEL": "في كل صفحة",
+    "PAGE_SIZE_ALL": "الكل",
+    "SHOWING_OF": "عرض {{shown}} من أصل {{total}} جهة اتصال",
+    "TRUNCATION_BANNER": "عرض أول {{cap}} من أصل {{total}} — قم بتضييق البحث لرؤية المزيد."
   },
   "LEADS": {
     "PAGE_TITLE": "العملاء المحتملون",
@@ -256,7 +260,11 @@
     "STATUS_DEAL_CLOSED": "صفقة مغلقة",
     "STATUS_FOLLOW_UP": "متابعة",
     "STATUS_DO_NOT_CALL": "لا تتصل",
-    "STATUS_NO_ANSWER": "لم يرد"
+    "STATUS_NO_ANSWER": "لم يرد",
+    "PAGE_SIZE_LABEL": "في كل صفحة",
+    "PAGE_SIZE_ALL": "الكل",
+    "SHOWING_OF": "عرض {{shown}} من أصل {{total}} ليد",
+    "TRUNCATION_BANNER": "عرض أول {{cap}} من أصل {{total}} — قم بتضييق البحث لرؤية المزيد."
   },
   "REA_WELCOME": {
     "HELLO": "مرحباً",

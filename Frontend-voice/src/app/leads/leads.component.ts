@@ -1,9 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { LeadService } from '../services/leads/lead.service';
 import { DashboardService } from '../services/dashboard/dashboard.service';
@@ -14,9 +16,16 @@ import {
     LeadUpdateRequest,
     LeadPreviewColumnsResponse,
     LeadUploadResponse,
+    PageSizeChoice,
+    Paginated,
+    ListLeadsParams,
+    PAGE_SIZE_OPTIONS,
+    DEFAULT_PAGE_SIZE,
+    PAGE_SIZE_CAP,
 } from '../services/leads/lead.models';
 
 const LS_EXTRA_COLS_KEY = 'leads_visible_extra_cols';
+const LS_PAGE_SIZE_KEY  = 'kolligent.leads.pageSize';
 
 /** Map Hebrew backend status values → i18n translation keys */
 export const STATUS_I18N_KEY: Record<string, string> = {
@@ -40,6 +49,14 @@ export const STATUS_BADGE_CLASS: Record<string, string> = {
     'אל תתקשר':    'bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-400',
 };
 
+interface LeadFetchTrigger {
+    campaignId: string;       // "all" or a real id
+    page: number;
+    pageSize: PageSizeChoice;
+    q: string;
+    nonce: number;            // bump to force a re-fetch (e.g. after create/delete)
+}
+
 @Component({
     selector: 'app-leads',
     imports: [RouterLink, CommonModule, FormsModule, TranslateModule],
@@ -53,25 +70,32 @@ export class CLeadsComponent implements OnInit {
     campaigns: CampaignSummary[] = [];
     selectedCampaignId = 'all';
 
-    // ─── Leads State ─────────────────────────────────────────────────────────────
+    // ─── Server-driven list state (feature 023) ──────────────────────────────────
 
-    private leadsCache: Map<string, Lead[]> = new Map();
-    allLeads: Lead[] = [];
-    filteredLeads: Lead[] = [];
+    /** Visible page of leads, enriched with campaign_name for the "all campaigns" view. */
+    pagedLeads: Lead[] = [];
+    /** True total for the current scope + search filter (independent of page / cap). */
+    total = 0;
+    /** True when "All" requested AND total > 1000. Drives the truncation banner. */
+    truncated = false;
+
+    pageSize: PageSizeChoice = this.readPersistedPageSize();
+    currentPage = 1;
     searchQuery = '';
+
+    readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+    readonly pageSizeCap = PAGE_SIZE_CAP;
 
     isLoading = false;
     errorMessage = '';
     successMessage = '';
 
-    // ─── Frontend Pagination ─────────────────────────────────────────────────────
+    /** Unified fetch trigger — every state change pushes here; switchMap cancels stale requests. */
+    private readonly trigger$ = new BehaviorSubject<LeadFetchTrigger | null>(null);
+    private fetchNonce = 0;
 
-    pageSize = 25;
-    currentPage = 1;
-    pagedLeads: Lead[] = [];
-
-    // ─── Extra Data Columns ───────────────────────────────────────────────────────
-
+    /** Union of extra_data keys seen across all pages this session — keeps column picker stable. */
+    private seenExtraKeys = new Set<string>();
     allExtraKeys: string[] = [];
     visibleExtraKeys: string[] = [];
     showColumnPicker = false;
@@ -81,7 +105,7 @@ export class CLeadsComponent implements OnInit {
     readonly statusI18n = STATUS_I18N_KEY;
     readonly statusBadge = STATUS_BADGE_CLASS;
 
-    // ─── Single Lead Form Dialog ──────────────────────────────────────────────────
+    // ─── Single Lead Form Dialog (unchanged) ─────────────────────────────────────
 
     showFormDialog = false;
     isEditMode = false;
@@ -101,7 +125,7 @@ export class CLeadsComponent implements OnInit {
     formSubmitting = false;
     formStatusOptions: string[] = ['ממתין', 'ענה', 'לא רלוונטי', 'עסקה נסגרה', 'פולו אפ', 'אל תתקשר'];
 
-    // ─── Upload Dialog ────────────────────────────────────────────────────────────
+    // ─── Upload Dialog (unchanged) ───────────────────────────────────────────────
 
     showUploadDialog = false;
     uploadStep: 1 | 2 = 1;
@@ -119,19 +143,57 @@ export class CLeadsComponent implements OnInit {
     uploadSubmitting = false;
     uploadResult: LeadUploadResponse | null = null;
 
-    // ─── Delete Confirm ───────────────────────────────────────────────────────────
+    // ─── Delete Confirm (unchanged) ──────────────────────────────────────────────
 
     showDeleteConfirm = false;
     deletingLeadId: string | null = null;
     deletingLeadCampaignId: string | null = null;
     deleteSubmitting = false;
 
+    private readonly destroyRef = inject(DestroyRef);
+
     constructor(
         private leadService: LeadService,
         private dashboardService: DashboardService,
         private translate: TranslateService,
-        private route: ActivatedRoute
-    ) {}
+        private route: ActivatedRoute,
+    ) {
+        // Wire the fetch pipeline once. Every component state change that affects the visible
+        // page (campaign change / search / page change / page-size change) pushes a new trigger
+        // value. switchMap cancels any previous in-flight request — only the most recent one
+        // updates pagedLeads (FR-011, race-safe).
+        this.trigger$
+            .pipe(
+                debounceTime(120),
+                distinctUntilChanged((a, b) =>
+                    a !== null && b !== null
+                    && a.campaignId === b.campaignId && a.page === b.page
+                    && a.pageSize === b.pageSize && a.q === b.q && a.nonce === b.nonce,
+                ),
+                tap(() => { this.isLoading = true; this.errorMessage = ''; }),
+                switchMap((t) => {
+                    if (t === null) { return of(null); }
+                    const params = this.toParams(t);
+                    const obs = t.campaignId === 'all'
+                        ? this.leadService.listAllLeads(params)
+                        : this.leadService.listLeads(t.campaignId, params);
+                    return obs.pipe(
+                        catchError((err) => {
+                            this.errorMessage = this.extractError(err);
+                            this.isLoading = false;
+                            // Returning null preserves the previously rendered rows per FR-012.
+                            return of(null);
+                        }),
+                    );
+                }),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe((res: Paginated<Lead> | null) => {
+                if (res === null) { return; }
+                this.applyPage(res);
+                this.isLoading = false;
+            });
+    }
 
     ngOnInit(): void {
         // Read query params from campaigns page navigation (?campaign=xxx&import=true)
@@ -141,7 +203,7 @@ export class CLeadsComponent implements OnInit {
         this.loadCampaigns(preselectedCampaign, openImport);
     }
 
-    // ─── Load Campaigns then Leads ────────────────────────────────────────────────
+    // ─── Bootstrap: campaigns then first page ────────────────────────────────────
 
     loadCampaigns(preselectedCampaignId?: string | null, openImport = false): void {
         this.isLoading = true;
@@ -152,91 +214,127 @@ export class CLeadsComponent implements OnInit {
                 if (preselectedCampaignId && this.campaigns.some(c => c.campaign_id === preselectedCampaignId)) {
                     this.selectedCampaignId = preselectedCampaignId;
                 }
-                this.loadLeadsForSelection();
+                this.fetch();
                 if (openImport) {
-                    // Slight delay so campaigns are loaded before dialog opens
                     setTimeout(() => this.openUploadDialog(), 100);
                 }
             },
             error: (err) => {
                 this.errorMessage = this.extractError(err);
                 this.isLoading = false;
-            }
+            },
         });
     }
 
     onCampaignChange(): void {
         this.currentPage = 1;
-        this.loadLeadsForSelection();
+        this.fetch();
     }
 
-    private loadLeadsForSelection(): void {
-        this.isLoading = true;
-        this.errorMessage = '';
-        if (this.selectedCampaignId === 'all') {
-            this.loadAllCampaignLeads();
+    onSearch(): void {
+        this.currentPage = 1;
+        this.fetch();
+    }
+
+    onPageSizeChange(choice: PageSizeChoice | string): void {
+        // The native <select> binds via [(ngModel)] which may give us a string; coerce.
+        const next: PageSizeChoice = choice === 'all'
+            ? 'all'
+            : (Number(choice) as PageSizeChoice);
+
+        // Preserve the user's place: figure out the row index of the first row currently visible,
+        // then re-aim the page number under the new size so that same row stays in view (FR-006).
+        const oldSize = this.pageSize === 'all' ? PAGE_SIZE_CAP : this.pageSize;
+        const firstVisibleIndex = (this.currentPage - 1) * oldSize;
+
+        this.pageSize = next;
+        this.persistPageSize();
+
+        if (next === 'all') {
+            this.currentPage = 1;
         } else {
-            this.loadSingleCampaignLeads(this.selectedCampaignId);
+            this.currentPage = Math.max(1, Math.floor(firstVisibleIndex / next) + 1);
         }
+        this.fetch();
     }
 
-    private loadSingleCampaignLeads(campaignId: string): void {
-        this.leadService.listLeads(campaignId).subscribe({
-            next: (leads) => {
-                const campaign = this.campaigns.find(c => c.campaign_id === campaignId);
-                const enriched = leads.map(l => ({ ...l, campaign_name: campaign?.name ?? null }));
-                this.leadsCache.set(campaignId, enriched);
-                this.allLeads = enriched;
-                this.computeExtraKeys();
-                this.applySearch();
-                this.isLoading = false;
-            },
-            error: (err) => {
-                this.errorMessage = this.extractError(err);
-                this.isLoading = false;
-            }
+    goToPage(page: number): void {
+        if (page < 1 || page > this.totalPages) { return; }
+        this.currentPage = page;
+        this.fetch();
+    }
+
+    /** Force a fresh fetch (after create/edit/delete). */
+    private refresh(): void {
+        this.fetchNonce += 1;
+        this.fetch();
+    }
+
+    private fetch(): void {
+        this.trigger$.next({
+            campaignId: this.selectedCampaignId,
+            page: this.currentPage,
+            pageSize: this.pageSize,
+            q: this.searchQuery,
+            nonce: this.fetchNonce,
         });
     }
 
-    private loadAllCampaignLeads(): void {
-        if (this.campaigns.length === 0) {
-            this.allLeads = [];
-            this.filteredLeads = [];
-            this.pagedLeads = [];
-            this.isLoading = false;
-            return;
+    private toParams(t: LeadFetchTrigger): ListLeadsParams {
+        const params: ListLeadsParams = {};
+        if (t.pageSize === 'all') {
+            params.all = true;
+        } else {
+            params.page = t.page;
+            params.pageSize = t.pageSize;
         }
-        const requests = this.campaigns.map(c => this.leadService.listLeads(c.campaign_id));
-        forkJoin(requests).subscribe({
-            next: (results) => {
-                const merged: Lead[] = [];
-                results.forEach((leads, idx) => {
-                    const campaign = this.campaigns[idx];
-                    leads.forEach(l => merged.push({ ...l, campaign_name: campaign.name }));
-                    this.leadsCache.set(campaign.campaign_id, leads);
-                });
-                this.allLeads = merged;
-                this.computeExtraKeys();
-                this.applySearch();
-                this.isLoading = false;
-            },
-            error: (err) => {
-                this.errorMessage = this.extractError(err);
-                this.isLoading = false;
-            }
-        });
+        if (t.q && t.q.trim()) { params.q = t.q.trim(); }
+        return params;
+    }
+
+    private applyPage(res: Paginated<Lead>): void {
+        // Enrich each lead with its campaign_name from the locally cached campaign list.
+        const byId = new Map(this.campaigns.map(c => [c.campaign_id, c.name] as const));
+        this.pagedLeads = res.items.map(l => ({
+            ...l,
+            campaign_name: byId.get(l.campaign_id) ?? l.campaign_name ?? null,
+        }));
+        this.total = res.total;
+        this.truncated = res.truncated;
+
+        // If the server clamped us to a smaller page than we asked for (e.g. data shrank),
+        // keep currentPage in sync. (Server snaps to a valid page; we trust it.)
+        this.currentPage = res.page;
+
+        this.computeExtraKeys();
+    }
+
+    // ─── Derived getters ─────────────────────────────────────────────────────────
+
+    get totalPages(): number {
+        if (this.pageSize === 'all') { return 1; }
+        const size = this.pageSize;
+        return Math.max(1, Math.ceil(this.total / size));
+    }
+
+    /** Compact page-number window for the pager — avoids rendering 200 buttons on big lists. */
+    get pageWindow(): number[] {
+        const total = this.totalPages;
+        if (total <= 7) { return Array.from({ length: total }, (_, i) => i + 1); }
+        const cur = this.currentPage;
+        const set = new Set<number>([1, 2, total - 1, total, cur - 1, cur, cur + 1]);
+        return Array.from(set).filter(n => n >= 1 && n <= total).sort((a, b) => a - b);
     }
 
     // ─── Extra Data Column Management ────────────────────────────────────────────
 
     private computeExtraKeys(): void {
-        const keySet = new Set<string>();
-        this.allLeads.forEach(l => {
-            if (l.extra_data) { Object.keys(l.extra_data).forEach(k => keySet.add(k)); }
+        this.pagedLeads.forEach(l => {
+            if (l.extra_data) { Object.keys(l.extra_data).forEach(k => this.seenExtraKeys.add(k)); }
         });
-        this.allExtraKeys = Array.from(keySet).sort();
+        this.allExtraKeys = Array.from(this.seenExtraKeys).sort();
         const saved = this.loadPersistedCols();
-        this.visibleExtraKeys = saved.filter(k => keySet.has(k));
+        this.visibleExtraKeys = saved.filter(k => this.seenExtraKeys.has(k));
     }
 
     isExtraKeyVisible(key: string): boolean { return this.visibleExtraKeys.includes(key); }
@@ -263,37 +361,17 @@ export class CLeadsComponent implements OnInit {
         try { return JSON.parse(localStorage.getItem(LS_EXTRA_COLS_KEY) ?? '[]'); } catch { return []; }
     }
 
-    // ─── Search + Pagination ──────────────────────────────────────────────────────
-
-    applySearch(): void {
-        const q = this.searchQuery.toLowerCase().trim();
-        this.filteredLeads = q
-            ? this.allLeads.filter(l =>
-                (l.name ?? '').toLowerCase().includes(q) ||
-                (l.email ?? '').toLowerCase().includes(q) ||
-                (l.phone_number ?? '').includes(q) ||
-                (l.campaign_name ?? '').toLowerCase().includes(q)
-              )
-            : [...this.allLeads];
-        this.currentPage = 1;
-        this.updatePage();
+    private readPersistedPageSize(): PageSizeChoice {
+        try {
+            const raw = localStorage.getItem(LS_PAGE_SIZE_KEY);
+            if (raw === 'all') { return 'all'; }
+            const n = Number(raw);
+            if (n === 10 || n === 50 || n === 100) { return n; }
+        } catch {}
+        return DEFAULT_PAGE_SIZE;
     }
-
-    onSearch(): void { this.applySearch(); }
-
-    get totalPages(): number {
-        return Math.max(1, Math.ceil(this.filteredLeads.length / this.pageSize));
-    }
-
-    updatePage(): void {
-        const start = (this.currentPage - 1) * this.pageSize;
-        this.pagedLeads = this.filteredLeads.slice(start, start + this.pageSize);
-    }
-
-    goToPage(page: number): void {
-        if (page < 1 || page > this.totalPages) { return; }
-        this.currentPage = page;
-        this.updatePage();
+    private persistPageSize(): void {
+        try { localStorage.setItem(LS_PAGE_SIZE_KEY, String(this.pageSize)); } catch {}
     }
 
     // ─── Form Dialog ──────────────────────────────────────────────────────────────
@@ -397,9 +475,9 @@ export class CLeadsComponent implements OnInit {
                     this.successMessage = this.translate.instant('LEADS.SUCCESS_UPDATED');
                     this.formSubmitting = false;
                     this.showFormDialog = false;
-                    this.refreshCurrentSelection();
+                    this.refresh();
                 },
-                error: (err) => { this.errorMessage = this.extractError(err); this.formSubmitting = false; }
+                error: (err) => { this.errorMessage = this.extractError(err); this.formSubmitting = false; },
             });
         } else {
             const payload: LeadCreateRequest = {
@@ -413,9 +491,10 @@ export class CLeadsComponent implements OnInit {
                     this.successMessage = this.translate.instant('LEADS.SUCCESS_CREATED');
                     this.formSubmitting = false;
                     this.showFormDialog = false;
-                    this.refreshCurrentSelection();
+                    this.currentPage = 1; // newest-first → land on page 1
+                    this.refresh();
                 },
-                error: (err) => { this.errorMessage = this.extractError(err); this.formSubmitting = false; }
+                error: (err) => { this.errorMessage = this.extractError(err); this.formSubmitting = false; },
             });
         }
     }
@@ -444,17 +523,17 @@ export class CLeadsComponent implements OnInit {
                 this.deletingLeadId = null;
                 this.deletingLeadCampaignId = null;
                 this.deleteSubmitting = false;
-                this.refreshCurrentSelection();
+                this.refresh();
             },
             error: (err) => {
                 this.errorMessage = this.extractError(err);
                 this.showDeleteConfirm = false;
                 this.deleteSubmitting = false;
-            }
+            },
         });
     }
 
-    // ─── Upload Dialog ────────────────────────────────────────────────────────────
+    // ─── Upload Dialog (unchanged) ────────────────────────────────────────────────
 
     openUploadDialog(): void {
         this.showUploadDialog = true;
@@ -497,7 +576,7 @@ export class CLeadsComponent implements OnInit {
         this.fileError = '';
         this.leadService.previewColumns(this.uploadCampaignId, this.selectedFile).subscribe({
             next: (data) => { this.previewData = data; this.previewLoading = false; this.uploadStep = 2; },
-            error: (err) => { this.fileError = this.extractError(err); this.previewLoading = false; }
+            error: (err) => { this.fileError = this.extractError(err); this.previewLoading = false; },
         });
     }
 
@@ -511,19 +590,19 @@ export class CLeadsComponent implements OnInit {
         this.uploadSubmitting = true;
         this.leadService.bulkUpload(
             this.uploadCampaignId, this.selectedFile, this.mappedPhoneColumn,
-            this.mappedNameColumn || undefined, this.mappedEmailColumn || undefined
+            this.mappedNameColumn || undefined, this.mappedEmailColumn || undefined,
         ).subscribe({
-            next: (result) => { this.uploadResult = result; this.uploadSubmitting = false; this.refreshCurrentSelection(); },
-            error: (err) => { this.mappingError = this.extractError(err); this.uploadSubmitting = false; }
+            next: (result) => {
+                this.uploadResult = result;
+                this.uploadSubmitting = false;
+                this.currentPage = 1;
+                this.refresh();
+            },
+            error: (err) => { this.mappingError = this.extractError(err); this.uploadSubmitting = false; },
         });
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-    private refreshCurrentSelection(): void {
-        this.leadsCache.clear();
-        this.loadLeadsForSelection();
-    }
 
     private extractError(err: any): string {
         if (err?.error?.detail) {

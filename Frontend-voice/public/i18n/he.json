@@ -193,7 +193,11 @@
         "ERROR_EMAIL_INVALID": "נא להזין כתובת אימייל תקינה.",
         "ERROR_NAME_COL_REQUIRED": "יש לבחור את עמודת השם.",
         "COLUMN_PICKER_TITLE": "הצג/הסתר עמודות נוספות",
-        "NO_EXTRA_COLUMNS": "אין עמודות נתונים נוספות זמינות."
+        "NO_EXTRA_COLUMNS": "אין עמודות נתונים נוספות זמינות.",
+        "PAGE_SIZE_LABEL": "לכל עמוד",
+        "PAGE_SIZE_ALL": "הכול",
+        "SHOWING_OF": "מציג {{shown}} מתוך {{total}} אנשי קשר",
+        "TRUNCATION_BANNER": "מציג את {{cap}} הראשונים מתוך {{total}} — סננו את החיפוש כדי לראות יותר."
     },
     "LEADS": {
         "PAGE_TITLE": "לידים",
@@ -256,7 +260,11 @@
         "STATUS_DEAL_CLOSED": "עסקה נסגרה",
         "STATUS_FOLLOW_UP": "פולו אפ",
         "STATUS_DO_NOT_CALL": "אל תתקשר",
-        "STATUS_NO_ANSWER": "לא ענה"
+        "STATUS_NO_ANSWER": "לא ענה",
+        "PAGE_SIZE_LABEL": "לכל עמוד",
+        "PAGE_SIZE_ALL": "הכול",
+        "SHOWING_OF": "מציג {{shown}} מתוך {{total}} לידים",
+        "TRUNCATION_BANNER": "מציג את {{cap}} הראשונים מתוך {{total}} — סננו את החיפוש כדי לראות יותר."
     },
     "REA_WELCOME": {
         "HELLO": "שלום ",
