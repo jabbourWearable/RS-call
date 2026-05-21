@@ -31,6 +31,8 @@ RUN pip install --upgrade pip \
 COPY app ./app
 COPY alembic ./alembic
 COPY alembic.ini ./alembic.ini
+COPY start.sh ./start.sh
+RUN chmod +x ./start.sh
 
 # 7. Create a non-root user and own the app dir. Running as root inside a
 #    container is a security risk if the process is ever compromised.
@@ -41,6 +43,8 @@ USER appuser
 # 8. Document the port the container listens on (informational only).
 EXPOSE 8000
 
-# 9. Start the app. Runs Alembic migrations first so a fresh container picks up
-#    schema changes before serving traffic. 0.0.0.0 binds outside the container.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]
+# 9. Start both the API (uvicorn) and the durable job worker (arq) under a
+#    small bash supervisor. The worker is the sole publisher of live SSE
+#    events — running uvicorn alone leaves the browser deaf to call lifecycle
+#    updates and inbound-call push notifications.
+CMD ["./start.sh"]
