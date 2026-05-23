@@ -11,6 +11,8 @@ from app.models.base import User
 from app.services.lead_service import LeadService
 from app.services import lead_briefing_service
 from app.services.lead_briefing_service import BriefingGenerationError
+from app.core import cache as cache_helper
+from app.services.dashboard_service import _lm_leads_key
 
 router = APIRouter(prefix="/leads", tags=["Leads"])
 
@@ -235,6 +237,27 @@ async def list_leads(
     Returns 404 if the campaign does not belong to the caller's org.
     Same wire shape as `GET /leads/`.
     """
+    # Cache-aside: only the "all leads, no filter" call is hot enough to cache.
+    # Filtered/paginated calls have high key cardinality so they always hit DB.
+    if all and not q:
+        cache_key = _lm_leads_key(current_user.org_id, campaign_id)
+
+        async def _load() -> dict:
+            items, total, truncated = await LeadService.list_leads(
+                db=db,
+                campaign_id=campaign_id,
+                current_user=current_user,
+                page=page,
+                page_size=page_size,
+                all_mode=all,
+                q=q,
+            )
+            return _build_paginated_leads(
+                items, total, truncated, page=page, all_mode=all,
+            ).model_dump()
+
+        return await cache_helper.get_or_set(cache_key, ttl_seconds=900, loader=_load)
+
     items, total, truncated = await LeadService.list_leads(
         db=db,
         campaign_id=campaign_id,

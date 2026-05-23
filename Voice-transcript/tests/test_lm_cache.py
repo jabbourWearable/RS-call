@@ -118,3 +118,54 @@ def test_get_timeline_full_bypasses_cache_for_filtered_call():
         mock_gos.assert_not_called()
 
     asyncio.run(_run())
+
+
+def test_list_leads_route_caches_all_mode_no_search():
+    """list_leads route handler uses cache when all=True and no search query."""
+    from app.api.v1.leads import list_leads
+    from app.services.dashboard_service import _lm_leads_key
+
+    org_id  = UUID(ORG_ID)
+    camp_id = UUID(CAMP_ID)
+
+    fake_page = {
+        "items": [], "total": 0, "page": 1,
+        "page_size": 0, "truncated": False,
+    }
+    user = MagicMock(org_id=org_id)
+    db   = AsyncMock()
+
+    async def _run():
+        with patch("app.core.cache.get_or_set", new=AsyncMock(return_value=fake_page)) as mock_gos:
+            result = await list_leads(
+                campaign_id=camp_id, page=1, page_size=1000,
+                all=True, q=None, db=db, current_user=user,
+            )
+        mock_gos.assert_called_once()
+        call_args = mock_gos.call_args
+        assert call_args[0][0] == _lm_leads_key(org_id, camp_id)
+        assert call_args.kwargs["ttl_seconds"] == 900
+        assert result == fake_page
+
+    asyncio.run(_run())
+
+
+def test_list_leads_route_skips_cache_when_search_query_present():
+    """When q is set, the route handler must NOT call cache.get_or_set."""
+    from app.api.v1.leads import list_leads
+
+    user = MagicMock(org_id=UUID(ORG_ID))
+    db   = AsyncMock()
+    fake_items: list = []
+
+    async def _run():
+        with patch("app.core.cache.get_or_set", new=AsyncMock()) as mock_gos, \
+             patch("app.services.lead_service.LeadService.list_leads",
+                   new=AsyncMock(return_value=(fake_items, 0, False))):
+            await list_leads(
+                campaign_id=UUID(CAMP_ID), page=1, page_size=50,
+                all=False, q="search", db=db, current_user=user,
+            )
+        mock_gos.assert_not_called()
+
+    asyncio.run(_run())
