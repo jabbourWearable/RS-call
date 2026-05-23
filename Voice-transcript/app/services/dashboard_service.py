@@ -28,6 +28,56 @@ def _today_range(org_tz: str) -> tuple[datetime, datetime]:
     return start_utc, end_utc
 
 
+# ── LM cache key helpers (spec 022) ─────────────────────────────────
+
+def _lm_leads_key(org_id, campaign_id) -> str:
+    return f"lm:leads:{org_id}:{campaign_id}"
+
+def _lm_stats_key(org_id, campaign_id) -> str:
+    return f"lm:stats:{org_id}:{campaign_id}"
+
+def _lm_timeline_key(org_id, lead_id) -> str:
+    return f"lm:timeline:{org_id}:{lead_id}"
+
+def _lm_timeline_full_key(org_id, lead_id) -> str:
+    return f"lm:timeline_full:{org_id}:{lead_id}"
+
+def _contacts_list_key(org_id) -> str:
+    return f"contacts:list:{org_id}"
+
+
+async def invalidate_lm_for_lead(org_id, lead_id, campaign_id=None) -> None:
+    """Bust LM cache entries that change when a lead is mutated.
+
+    Pass campaign_id whenever known so the leads-list and stats caches are
+    also cleared; omit it only when the caller genuinely does not know which
+    campaign the lead belongs to.
+    """
+    keys = [
+        _lm_timeline_key(org_id, lead_id),
+        _lm_timeline_full_key(org_id, lead_id),
+    ]
+    if campaign_id is not None:
+        keys.extend([
+            _lm_leads_key(org_id, campaign_id),
+            _lm_stats_key(org_id, campaign_id),
+        ])
+    await cache_helper.invalidate(*keys)
+
+
+async def invalidate_lm_for_campaign(org_id, campaign_id) -> None:
+    """Bust LM leads-list and stats caches for one campaign (e.g. on roll dispatch)."""
+    await cache_helper.invalidate(
+        _lm_leads_key(org_id, campaign_id),
+        _lm_stats_key(org_id, campaign_id),
+    )
+
+
+async def invalidate_contacts_for_org(org_id) -> None:
+    """Bust the contacts-list cache entry for this org."""
+    await cache_helper.invalidate(_contacts_list_key(org_id))
+
+
 # ── Service ───────────────────────────────────────────────────────
 
 async def get_overview(db: AsyncSession, current_user: User) -> dict:

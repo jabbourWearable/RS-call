@@ -14,6 +14,7 @@ from app.models.base import (
     InboundCallNotification, UnknownInbound,
 )
 from app.services import dashboard_service
+from app.services.dashboard_service import invalidate_lm_for_lead
 
 # Hard upper bound on rows returned by a single list response.
 # When the caller asks for "All" (all_mode=True), the server returns at most
@@ -469,6 +470,7 @@ class LeadService:
             raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
         # Status change can move a lead in/out of closed_deals or follow_ups_today.
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+        await invalidate_lm_for_lead(current_user.org_id, lead_id, campaign_id)
 
         return {
             "lead_id": str(lead_id),
@@ -516,6 +518,7 @@ class LeadService:
         await db.commit()
         # Lead deletion drops total_leads and per-campaign overview leads_count.
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+        await invalidate_lm_for_lead(current_user.org_id, lead_id, campaign_id)
         return {"status": "deleted", "lead_id": str(lead_id)}
 
     # ── 7. UPDATE LEAD ───────────────────────────────────────────────────────
@@ -598,4 +601,5 @@ class LeadService:
         # Generic lead update can change any dashboard-relevant field (status,
         # follow-up). Invalidate defensively.
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+        await invalidate_lm_for_lead(current_user.org_id, lead_id, campaign_id)
         return lead

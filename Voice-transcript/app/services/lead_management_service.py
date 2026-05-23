@@ -9,6 +9,12 @@ from sqlalchemy import func
 
 from app.models.base import Lead, Campaign, CampaignSettings, Call, User, OrgPhoneNumber
 from app.services import dashboard_service
+from app.core import cache as cache_helper
+from app.services.dashboard_service import (
+    _lm_stats_key,
+    invalidate_lm_for_campaign,
+    invalidate_lm_for_lead,
+)
 
 # ── Statuses that are permanently out of queue ────────────────────────────────
 EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "אל תתקשר"}
@@ -128,6 +134,7 @@ class LeadManagementService:  # Fixed spelling: Managment -> Management
         await db.refresh(call)
         # New Call row + lead mutation → dashboard counters + per-campaign overview.
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+        await invalidate_lm_for_campaign(current_user.org_id, campaign_id)
 
         return {"call_id": str(call.call_id), "status": "initiated"}
 
@@ -165,38 +172,42 @@ class LeadManagementService:  # Fixed spelling: Managment -> Management
         await db.commit()
         # Status change can move a lead in/out of closed_deals or follow_ups_today.
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+        await invalidate_lm_for_lead(current_user.org_id, lead_id, campaign_id)
         return {"lead_id": str(lead_id), "new_status": new_status}
 
     # ── CAMPAIGN STATS ────────────────────────────────────────────────────────
     @staticmethod
     async def get_campaign_stats(db: AsyncSession, campaign_id: UUID, current_user: User) -> dict:
-        # Fixed references to helpers
         await LeadManagementService._get_campaign(db, campaign_id, current_user)
-        settings = await LeadManagementService._get_settings(db, campaign_id)
 
-        result = await db.execute(select(Lead).where(Lead.campaign_id == campaign_id, Lead.org_id == current_user.org_id))
-        all_leads = result.scalars().all()
-        today = datetime.utcnow().date()
+        cache_key = _lm_stats_key(current_user.org_id, campaign_id)
 
-        stats = {
-            "total_leads": len(all_leads),
-            "pending": 0,
-            "answered": 0,
-            "not_relevant": 0,
-            "closed_deals": 0,
-            "follow_up": 0,
-            "do_not_call": 0,
-        }
-        for lead in all_leads:
-            cur = lead.status.get("current", "ממתין") if lead.status else "ממתין"
-            if cur == "ממתין":          stats["pending"]      += 1
-            elif cur == "ענה":          stats["answered"]     += 1
-            elif cur == "לא רלוונטי":  stats["not_relevant"] += 1
-            elif cur == "עסקה נסגרה":  stats["closed_deals"] += 1
-            elif cur == "פולו אפ":     stats["follow_up"]    += 1
-            elif cur == "אל תתקשר":   stats["do_not_call"]  += 1
+        async def _load() -> dict:
+            result = await db.execute(
+                select(Lead).where(Lead.campaign_id == campaign_id, Lead.org_id == current_user.org_id)
+            )
+            all_leads = result.scalars().all()
 
-        return stats
+            stats = {
+                "total_leads": len(all_leads),
+                "pending": 0,
+                "answered": 0,
+                "not_relevant": 0,
+                "closed_deals": 0,
+                "follow_up": 0,
+                "do_not_call": 0,
+            }
+            for lead in all_leads:
+                cur = lead.status.get("current", "ממתין") if lead.status else "ממתין"
+                if cur == "ממתין":          stats["pending"]      += 1
+                elif cur == "ענה":          stats["answered"]     += 1
+                elif cur == "לא רלוונטי":  stats["not_relevant"] += 1
+                elif cur == "עסקה נסגרה":  stats["closed_deals"] += 1
+                elif cur == "פולו אפ":     stats["follow_up"]    += 1
+                elif cur == "אל תתקשר":   stats["do_not_call"]  += 1
+            return stats
+
+        return await cache_helper.get_or_set(cache_key, ttl_seconds=900, loader=_load)
 
     # ── HELPERS ───────────────────────────────────────────────────────────────
     @staticmethod

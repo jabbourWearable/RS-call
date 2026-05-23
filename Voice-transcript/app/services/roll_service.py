@@ -482,7 +482,9 @@ class RollService:
         # New Call row + lead state mutation (last_call_at, tried_to_reach) →
         # dashboard total_calls/total_calls_today and per-campaign overview must invalidate.
         from app.services import dashboard_service
+        from app.services.dashboard_service import invalidate_lm_for_campaign
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+        await invalidate_lm_for_campaign(current_user.org_id, campaign_id)
         print(f"📞 Roll next call: {next_lead.name} ({next_lead.phone_number})")
 
     # ── HANDLE NO-ANSWER (auto-advance without agent confirmation) ────────────

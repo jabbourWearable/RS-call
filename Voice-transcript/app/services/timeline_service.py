@@ -12,6 +12,8 @@ from app.models.base import (
     Lead, Call, CallAnalysis, LeadComment, LeadStatusHistory,
     User, Campaign,
 )
+from app.core import cache as cache_helper
+from app.services.dashboard_service import _lm_timeline_key, _lm_timeline_full_key
 
 
 class TimelineService:
@@ -45,6 +47,12 @@ class TimelineService:
         db.add(comment)
         await db.commit()
         await db.refresh(comment)
+
+        # Bust timeline caches for this lead so the next view shows the new comment.
+        await cache_helper.invalidate(
+            _lm_timeline_key(current_user.org_id, lead_id),
+            _lm_timeline_full_key(current_user.org_id, lead_id),
+        )
 
         return {
             "comment_id": str(comment.comment_id),
@@ -96,16 +104,36 @@ class TimelineService:
         event_type: Optional[str] = None,
     ) -> dict:
         lead = await TimelineService._get_lead(db, lead_id, current_user)
-        events = await TimelineService._collect_events(
-            db, lead, full=True, event_type=event_type,
-        )
+
+        # Cache only the standard "all events, first page" call.
+        # Filtered or paginated calls are rare; their key cardinality isn't worth it.
+        if page == 1 and page_size >= 200 and event_type is None:
+            cache_key = _lm_timeline_full_key(current_user.org_id, lead_id)
+
+            async def _load() -> dict:
+                return await TimelineService._compute_timeline_full(
+                    db, lead, page, page_size, event_type,
+                )
+
+            return await cache_helper.get_or_set(cache_key, ttl_seconds=900, loader=_load)
+
+        return await TimelineService._compute_timeline_full(db, lead, page, page_size, event_type)
+
+    @staticmethod
+    async def _compute_timeline_full(
+        db: AsyncSession,
+        lead: Lead,
+        page: int,
+        page_size: int,
+        event_type: Optional[str],
+    ) -> dict:
+        events = await TimelineService._collect_events(db, lead, full=True, event_type=event_type)
 
         total_events = len(events)
         start = (page - 1) * page_size
         end = start + page_size
         paginated = events[start:end]
 
-        # Build lead_summary
         creator = await TimelineService._get_user(db, lead.created_by)
         lead_summary = {
             "name": lead.name,
@@ -122,7 +150,7 @@ class TimelineService:
         }
 
         return {
-            "lead_id": str(lead_id),
+            "lead_id": str(lead.lead_id),
             "total_events": total_events,
             "page": page,
             "page_size": page_size,

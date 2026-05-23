@@ -10,6 +10,7 @@ import {
     RefreshTokenResponse,
     CurrentUser,
 } from './auth.models';
+import { DataCacheService } from '../data-cache/data-cache.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -37,7 +38,7 @@ export class AuthService {
 
     // ─── Constructor ─────────────────────────────────────────────────────────────
 
-    constructor(private http: HttpClient, private router: Router) {}
+    constructor(private http: HttpClient, private router: Router, private dataCache: DataCacheService) {}
 
     // ─── Sign In ─────────────────────────────────────────────────────────────────
 
@@ -154,6 +155,7 @@ export class AuthService {
         localStorage.removeItem(this.ACCESS_TOKEN_KEY);
         localStorage.removeItem(this.USER_KEY);
         this._currentUser.set(null);
+        this.dataCache.clear();
         // Notify long-running subscribers (notification poll, roll poll, …) to
         // stop hitting the backend with requests that will only 401.
         this._signedOut$.next();
