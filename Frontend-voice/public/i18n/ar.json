@@ -32,7 +32,8 @@
     "BACK_TO_SIGN_IN": "العودة إلى تسجيل الدخول"
   },
   "HEADER": {
-    "CHOOSE_LANGUAGE": "اختر اللغة"
+    "CHOOSE_LANGUAGE": "اختر اللغة",
+    "LOGOUT": "تسجيل الخروج"
   },
   "SIDEBAR": {
     "MAIN": "القائمة الرئيسية",

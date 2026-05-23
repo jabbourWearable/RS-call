@@ -14,7 +14,7 @@ from app.models.base import (
     InboundCallNotification, UnknownInbound,
 )
 from app.services import dashboard_service
-from app.services.dashboard_service import invalidate_lm_for_lead
+from app.services.dashboard_service import invalidate_lm_for_lead, invalidate_lm_for_campaign
 
 # Hard upper bound on rows returned by a single list response.
 # When the caller asks for "All" (all_mode=True), the server returns at most
@@ -216,8 +216,8 @@ class LeadService:
 
         await db.commit()
         if imported > 0:
-            # Bulk lead import changed dashboard counters + per-campaign overview.
             await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+            await invalidate_lm_for_campaign(current_user.org_id, campaign_id)
         return {
             "total_rows": total_rows,
             "imported": imported,
@@ -293,8 +293,8 @@ class LeadService:
         db.add(lead)
         await db.commit()
         await db.refresh(lead)
-        # New lead → dashboard counters + per-campaign overview must invalidate.
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
+        await invalidate_lm_for_campaign(current_user.org_id, campaign_id)
         return lead
 
     # ── 4. LIST LEADS (paginated, feature 023) ───────────────────────────────

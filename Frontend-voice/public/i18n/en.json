@@ -32,7 +32,8 @@
         "BACK_TO_SIGN_IN": "Back to sign-in"
     },
     "HEADER": {
-        "CHOOSE_LANGUAGE": "Choose Language"
+        "CHOOSE_LANGUAGE": "Choose Language",
+        "LOGOUT": "Logout"
     },
     "SIDEBAR": {
         "MAIN": "MAIN",

@@ -32,7 +32,8 @@
         "BACK_TO_SIGN_IN": "חזרה להתחברות"
     },
     "HEADER": {
-        "CHOOSE_LANGUAGE": "בחר שפה"
+        "CHOOSE_LANGUAGE": "בחר שפה",
+        "LOGOUT": "התנתקות"
     },
     "SIDEBAR": {
         "MAIN": "ראשי",

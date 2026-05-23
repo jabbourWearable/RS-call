@@ -6,10 +6,10 @@ from fastapi import HTTPException, status
 from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from sqlalchemy import func, cast, Date
+from sqlalchemy import func, cast, Date, update
 
 from app.core import cache as cache_helper
-from app.models.base import Campaign, CampaignSettings, Lead, Call, User
+from app.models.base import Campaign, CampaignSettings, Lead, Call, User, LeadComment, LeadStatusHistory, LeadBriefing, InboundCallNotification, UnknownInbound
 from app.services.org_phone_number_service import OrgPhoneNumberService
 
 
@@ -448,14 +448,48 @@ class CampaignService:
                 detail="Campaign not found.",
             )
 
-        # Delete settings first to avoid FK constraint violation
+        # Delete lead children first (LeadComment, LeadStatusHistory, LeadBriefing),
+        # then the leads themselves, then settings, then the campaign.
+        # lead.campaign_id is NOT NULL so SQLAlchemy cannot SET NULL — must delete explicitly.
+        leads_result = await db.execute(
+            select(Lead).where(Lead.campaign_id == campaign_id)
+        )
+        leads = leads_result.scalars().all()
+        lead_ids = [lead.lead_id for lead in leads]
+
+        if lead_ids:
+            for child_model in (LeadComment, LeadStatusHistory, LeadBriefing):
+                children = await db.execute(
+                    select(child_model).where(child_model.lead_id.in_(lead_ids))
+                )
+                for child in children.scalars().all():
+                    await db.delete(child)
+            await db.flush()
+
+            # Null out nullable FKs on tables that reference lead but use no ON DELETE rule
+            await db.execute(
+                update(InboundCallNotification)
+                .where(InboundCallNotification.lead_id.in_(lead_ids))
+                .values(lead_id=None)
+            )
+            await db.execute(
+                update(UnknownInbound)
+                .where(UnknownInbound.converted_to_lead_id.in_(lead_ids))
+                .values(converted_to_lead_id=None)
+            )
+            await db.flush()
+
+            for lead in leads:
+                await db.delete(lead)
+            await db.flush()
+
         settings_result = await db.execute(
             select(CampaignSettings).where(CampaignSettings.campaign_id == campaign_id)
         )
         settings = settings_result.scalars().first()
         if settings:
             await db.delete(settings)
-            await db.flush()    # flush settings deletion before deleting campaign
+            await db.flush()
 
         await db.delete(campaign)
         await db.commit()
