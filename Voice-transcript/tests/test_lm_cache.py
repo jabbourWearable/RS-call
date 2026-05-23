@@ -64,3 +64,57 @@ def test_get_campaign_stats_calls_get_or_set_with_correct_key():
         assert result == fake_stats
 
     asyncio.run(_run())
+
+
+def test_get_timeline_full_uses_cache_for_default_params():
+    """get_timeline_full caches when page=1, page_size>=200, event_type=None."""
+    from app.services.timeline_service import TimelineService
+    from app.services.dashboard_service import _lm_timeline_full_key
+
+    fake_timeline = {
+        "lead_id": LEAD_ID,
+        "total_events": 3,
+        "page": 1,
+        "page_size": 200,
+        "lead_summary": {},
+        "events": [],
+    }
+    org_id  = UUID(ORG_ID)
+    lead_id = UUID(LEAD_ID)
+
+    user = MagicMock(org_id=org_id)
+    db   = AsyncMock()
+    fake_lead = MagicMock()
+
+    async def _run():
+        with patch("app.core.cache.get_or_set", new=AsyncMock(return_value=fake_timeline)) as mock_gos, \
+             patch.object(TimelineService, "_get_lead", new=AsyncMock(return_value=fake_lead)):
+            result = await TimelineService.get_timeline_full(db, lead_id, user, page=1, page_size=200)
+        mock_gos.assert_called_once()
+        call_args = mock_gos.call_args
+        assert call_args[0][0] == _lm_timeline_full_key(org_id, lead_id)
+        assert call_args.kwargs["ttl_seconds"] == 900
+        assert result == fake_timeline
+
+    asyncio.run(_run())
+
+
+def test_get_timeline_full_bypasses_cache_for_filtered_call():
+    """When event_type is set, caching is skipped entirely."""
+    from app.services.timeline_service import TimelineService
+
+    fake_lead = MagicMock()
+    fake_events: list = []
+
+    async def _run():
+        with patch("app.core.cache.get_or_set", new=AsyncMock()) as mock_gos, \
+             patch.object(TimelineService, "_get_lead", new=AsyncMock(return_value=fake_lead)), \
+             patch.object(TimelineService, "_collect_events", new=AsyncMock(return_value=fake_events)), \
+             patch.object(TimelineService, "_get_user", new=AsyncMock(return_value=None)):
+            await TimelineService.get_timeline_full(
+                AsyncMock(), UUID(LEAD_ID), MagicMock(org_id=UUID(ORG_ID)),
+                page=1, page_size=200, event_type="call",
+            )
+        mock_gos.assert_not_called()
+
+    asyncio.run(_run())
