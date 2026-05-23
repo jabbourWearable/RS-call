@@ -9,6 +9,8 @@ from app.database import get_session
 from app.core.dependencies import get_current_user
 from app.models.base import User
 from app.services.contact_service import ContactService
+from app.core import cache as cache_helper
+from app.services.dashboard_service import _contacts_list_key
 
 router = APIRouter(prefix="/contacts", tags=["Contacts"])
 
@@ -159,6 +161,26 @@ async def list_contacts(
     Canonical order: created_at DESC, contact_id ASC. When `all=true`, returns
     up to 1000 rows and sets `truncated=true` iff the true total exceeded the cap.
     """
+    # Cache-aside for the default first-page, no-search fetch only.
+    # All other param combinations bypass the cache to avoid high key cardinality.
+    if page == 1 and page_size == 50 and not all and not q:
+        cache_key = _contacts_list_key(current_user.org_id)
+
+        async def _load() -> dict:
+            items, total, truncated = await ContactService.list_contacts(
+                db=db, current_user=current_user,
+                page=1, page_size=50, all_mode=False, q=None,
+            )
+            return PaginatedContactsResponse(
+                items=[ContactResponse.model_validate(c) for c in items],
+                total=total,
+                page=1,
+                page_size=len(items),
+                truncated=truncated,
+            ).model_dump()
+
+        return await cache_helper.get_or_set(cache_key, ttl_seconds=120, loader=_load)
+
     items, total, truncated = await ContactService.list_contacts(
         db=db,
         current_user=current_user,

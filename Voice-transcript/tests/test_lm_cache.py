@@ -169,3 +169,47 @@ def test_list_leads_route_skips_cache_when_search_query_present():
         mock_gos.assert_not_called()
 
     asyncio.run(_run())
+
+
+def test_list_contacts_route_caches_default_params():
+    """list_contacts route caches when page=1, page_size=50, no search, not all_mode."""
+    from app.api.v1.contacts import list_contacts
+    from app.services.dashboard_service import _contacts_list_key
+
+    org_id = UUID(ORG_ID)
+    fake_page = {
+        "items": [], "total": 0, "page": 1,
+        "page_size": 0, "truncated": False,
+    }
+    user = MagicMock(org_id=org_id)
+    db   = AsyncMock()
+
+    async def _run():
+        with patch("app.core.cache.get_or_set", new=AsyncMock(return_value=fake_page)) as mock_gos:
+            result = await list_contacts(
+                page=1, page_size=50, all=False, q=None, db=db, current_user=user,
+            )
+        mock_gos.assert_called_once()
+        call_args = mock_gos.call_args
+        assert call_args[0][0] == _contacts_list_key(org_id)
+        assert call_args.kwargs["ttl_seconds"] == 120
+        assert result == fake_page
+
+    asyncio.run(_run())
+
+
+def test_list_contacts_route_skips_cache_when_search_present():
+    """When q is provided, cache is bypassed."""
+    from app.api.v1.contacts import list_contacts
+
+    async def _run():
+        with patch("app.core.cache.get_or_set", new=AsyncMock()) as mock_gos, \
+             patch("app.services.contact_service.ContactService.list_contacts",
+                   new=AsyncMock(return_value=([], 0, False))):
+            await list_contacts(
+                page=1, page_size=50, all=False, q="alice",
+                db=AsyncMock(), current_user=MagicMock(org_id=UUID(ORG_ID)),
+            )
+        mock_gos.assert_not_called()
+
+    asyncio.run(_run())

@@ -10,6 +10,7 @@ from sqlalchemy import func, or_
 
 from app.models.base import Contact, User
 from app.services import dashboard_service
+from app.services.dashboard_service import invalidate_contacts_for_org
 
 # Same hard cap as the leads list — see spec 023, FR-009.
 LIST_HARD_CAP = 1000
@@ -40,6 +41,7 @@ class ContactService:
         await db.refresh(contact)
         # New contact → dashboard total_contacts must invalidate.
         await dashboard_service.invalidate_for_org_data(current_user.org_id)
+        await invalidate_contacts_for_org(current_user.org_id)
         return contact
 
     # ── PREVIEW COLUMNS ───────────────────────────────────────────────────────
@@ -154,6 +156,7 @@ class ContactService:
         if imported > 0:
             # Bulk contact import changed dashboard total_contacts.
             await dashboard_service.invalidate_for_org_data(current_user.org_id)
+            await invalidate_contacts_for_org(current_user.org_id)
         return {
             "total_rows": total_rows,
             "imported": imported,
@@ -260,6 +263,7 @@ class ContactService:
 
         await db.commit()
         await db.refresh(contact)
+        await invalidate_contacts_for_org(current_user.org_id)
         return contact
 
     # ── DELETE ────────────────────────────────────────────────────────────────
@@ -284,4 +288,5 @@ class ContactService:
         await db.commit()
         # Contact deletion drops dashboard total_contacts.
         await dashboard_service.invalidate_for_org_data(current_user.org_id)
+        await invalidate_contacts_for_org(current_user.org_id)
         return {"status": "deleted", "contact_id": str(contact_id)}
