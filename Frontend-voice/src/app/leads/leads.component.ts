@@ -8,8 +8,8 @@ import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { LeadService } from '../services/leads/lead.service';
-import { DashboardService } from '../services/dashboard/dashboard.service';
-import { CampaignSummary } from '../services/dashboard/dashboard.models';
+import { CampaignService } from '../services/campaigns/campaign.service';
+import { Campaign } from '../services/campaigns/campaign.models';
 import {
     Lead,
     LeadCreateRequest,
@@ -23,6 +23,7 @@ import {
     DEFAULT_PAGE_SIZE,
     PAGE_SIZE_CAP,
 } from '../services/leads/lead.models';
+import { DataCacheService } from '../services/data-cache/data-cache.service';
 
 const LS_EXTRA_COLS_KEY = 'leads_visible_extra_cols';
 const LS_PAGE_SIZE_KEY  = 'kolligent.leads.pageSize';
@@ -67,7 +68,7 @@ export class CLeadsComponent implements OnInit {
 
     // ─── Campaigns ───────────────────────────────────────────────────────────────
 
-    campaigns: CampaignSummary[] = [];
+    campaigns: Campaign[] = [];
     selectedCampaignId = 'all';
 
     // ─── Server-driven list state (feature 023) ──────────────────────────────────
@@ -151,12 +152,22 @@ export class CLeadsComponent implements OnInit {
     deleteSubmitting = false;
 
     private readonly destroyRef = inject(DestroyRef);
+    private skipNextLoadingSpinner = false;
+
+    private static readonly CAMPAIGNS_CACHE_KEY = 'leads-campaigns';
+    private static readonly CAMPAIGNS_CACHE_TTL_MS = 5 * 60 * 1000;
+    private static readonly LEADS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+    private leadsCacheKey(): string {
+        return `leads-list:${this.selectedCampaignId}:default`;
+    }
 
     constructor(
         private leadService: LeadService,
-        private dashboardService: DashboardService,
+        private campaignService: CampaignService,
         private translate: TranslateService,
         private route: ActivatedRoute,
+        private dataCache: DataCacheService,
     ) {
         // Wire the fetch pipeline once. Every component state change that affects the visible
         // page (campaign change / search / page change / page-size change) pushes a new trigger
@@ -170,7 +181,11 @@ export class CLeadsComponent implements OnInit {
                     && a.campaignId === b.campaignId && a.page === b.page
                     && a.pageSize === b.pageSize && a.q === b.q && a.nonce === b.nonce,
                 ),
-                tap(() => { this.isLoading = true; this.errorMessage = ''; }),
+                tap(() => {
+                    if (!this.skipNextLoadingSpinner) { this.isLoading = true; }
+                    this.skipNextLoadingSpinner = false;
+                    this.errorMessage = '';
+                }),
                 switchMap((t) => {
                     if (t === null) { return of(null); }
                     const params = this.toParams(t);
@@ -190,6 +205,9 @@ export class CLeadsComponent implements OnInit {
             )
             .subscribe((res: Paginated<Lead> | null) => {
                 if (res === null) { return; }
+                if (this.currentPage === 1 && this.pageSize === DEFAULT_PAGE_SIZE && !this.searchQuery) {
+                    this.dataCache.set(this.leadsCacheKey(), res, CLeadsComponent.LEADS_CACHE_TTL_MS);
+                }
                 this.applyPage(res);
                 this.isLoading = false;
             });
@@ -206,17 +224,43 @@ export class CLeadsComponent implements OnInit {
     // ─── Bootstrap: campaigns then first page ────────────────────────────────────
 
     loadCampaigns(preselectedCampaignId?: string | null, openImport = false): void {
-        this.isLoading = true;
         this.errorMessage = '';
-        this.dashboardService.getOverview().subscribe({
-            next: (overview) => {
-                this.campaigns = overview.campaigns ?? [];
-                if (preselectedCampaignId && this.campaigns.some(c => c.campaign_id === preselectedCampaignId)) {
-                    this.selectedCampaignId = preselectedCampaignId;
-                }
-                this.fetch();
-                if (openImport) {
-                    setTimeout(() => this.openUploadDialog(), 100);
+
+        const cachedCampaigns = this.dataCache.get<Campaign[]>(
+            CLeadsComponent.CAMPAIGNS_CACHE_KEY,
+            CLeadsComponent.CAMPAIGNS_CACHE_TTL_MS,
+        );
+
+        if (cachedCampaigns) {
+            this.campaigns = cachedCampaigns;
+            if (preselectedCampaignId && this.campaigns.some(c => c.campaign_id === preselectedCampaignId)) {
+                this.selectedCampaignId = preselectedCampaignId;
+            }
+            const cachedLeads = this.dataCache.get<Paginated<Lead>>(
+                this.leadsCacheKey(),
+                CLeadsComponent.LEADS_CACHE_TTL_MS,
+            );
+            if (cachedLeads) {
+                this.applyPage(cachedLeads);
+                this.skipNextLoadingSpinner = true;
+            }
+            this.fetch();
+            if (openImport) { setTimeout(() => this.openUploadDialog(), 100); }
+        } else {
+            this.isLoading = true;
+        }
+
+        // Always revalidate campaigns in background (stale-while-revalidate).
+        this.campaignService.list().subscribe({
+            next: (campaigns) => {
+                this.campaigns = campaigns;
+                this.dataCache.set(CLeadsComponent.CAMPAIGNS_CACHE_KEY, campaigns, CLeadsComponent.CAMPAIGNS_CACHE_TTL_MS);
+                if (!cachedCampaigns) {
+                    if (preselectedCampaignId && this.campaigns.some(c => c.campaign_id === preselectedCampaignId)) {
+                        this.selectedCampaignId = preselectedCampaignId;
+                    }
+                    this.fetch();
+                    if (openImport) { setTimeout(() => this.openUploadDialog(), 100); }
                 }
             },
             error: (err) => {

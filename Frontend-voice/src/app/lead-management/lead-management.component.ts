@@ -24,7 +24,8 @@ import { LeadService } from '../services/leads/lead.service';
 import { CampaignService } from '../services/campaigns/campaign.service';
 import { RollService } from './roll.service';
 import { TwilioVoiceService } from './twilio-voice.service';
-import { OrgUser } from '../services/lead-management/lead-management-api.models';
+import { OrgUser, FullTimelineResponse } from '../services/lead-management/lead-management-api.models';
+import { DataCacheService } from '../services/data-cache/data-cache.service';
 
 // Stored user_id after login (set by auth service / interceptor)
 function getStoredUserId(): string {
@@ -113,6 +114,7 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         public rollService: RollService,
         public twilioService: TwilioVoiceService,
         private liveEvents: LiveEventsService,
+        private dataCache: DataCacheService,
     ) {}
 
     ngOnInit(): void {
@@ -273,41 +275,48 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     }
 
     private loadLeads(campaignId: string): void {
-        this.isLoadingLeads = true;
+        const cacheKey = `lm-leads:${campaignId}`;
+        const TTL_MS = 15 * 60 * 1000;
         this.leadsError = '';
-        // Lead-management needs the full lead set for in-view navigation. Use the "All"
-        // mode (server hard-caps at 1000, which is acceptable for this view). See spec 023.
+
+        const cached = this.dataCache.get<LeadManagementItem[]>(cacheKey, TTL_MS);
+        if (cached) {
+            this.allLeads = cached;
+            this.filterLeadsByCampaign();
+            this.restorePersistedLead();
+        } else {
+            this.isLoadingLeads = true;
+        }
+
+        // Always revalidate in background (stale-while-revalidate).
         this.leadService.listLeads(campaignId, { all: true })
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (res) => {
-                    const leads = res.items;
                     const campaignName = this.campaigns.find(c => c.campaign_id === campaignId)?.name ?? '';
-                    this.allLeads = leads.map(l => this.mapLeadToItem(l, campaignId, campaignName));
+                    this.allLeads = res.items.map(l => this.mapLeadToItem(l, campaignId, campaignName));
+                    this.dataCache.set(cacheKey, this.allLeads, TTL_MS);
                     this.filterLeadsByCampaign();
                     this.isLoadingLeads = false;
-
-                    // Restore the last viewed lead — but only if no lead is
-                    // already selected (avoids stomping on a click that
-                    // happened before this request returned) and only if the
-                    // persisted lead is in the freshly fetched list.
-                    if (!this.selectedLead) {
-                        const persistedLeadId = this.loadPersistedLead();
-                        if (persistedLeadId) {
-                            const match = this.filteredLeads.find(l => l.lead_id === persistedLeadId);
-                            if (match) {
-                                this.onLeadSelected(match);
-                            } else {
-                                this.clearPersistedLead();
-                            }
-                        }
-                    }
+                    this.restorePersistedLead();
                 },
                 error: () => {
                     this.leadsError = 'Failed to load leads.';
                     this.isLoadingLeads = false;
                 },
             });
+    }
+
+    private restorePersistedLead(): void {
+        if (this.selectedLead) return;
+        const persistedLeadId = this.loadPersistedLead();
+        if (!persistedLeadId) return;
+        const match = this.filteredLeads.find(l => l.lead_id === persistedLeadId);
+        if (match) {
+            this.onLeadSelected(match);
+        } else {
+            this.clearPersistedLead();
+        }
     }
 
     private loadPerformance(campaignId: string): void {
@@ -330,46 +339,26 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     }
 
     private loadTimeline(leadId: string, options: { silent?: boolean } = {}): void {
-        // Silent mode: skip the spinner overlay so live-event-triggered refreshes
-        // don't make the timeline blank out. The user only sees the new data
-        // patch in once the request resolves.
-        if (!options.silent) {
+        const cacheKey = `lm-timeline:${leadId}`;
+        const TTL_MS = 15 * 60 * 1000;
+        this.timelineError = '';
+
+        const cached = this.dataCache.get<FullTimelineResponse>(cacheKey, TTL_MS);
+        if (cached && !options.silent) {
+            this.timelineEvents = mapApiEventsToUi([...cached.events].reverse());
+            this.applyLeadSummary(cached.lead_summary);
+        } else if (!options.silent) {
             this.isLoadingTimeline = true;
         }
-        this.timelineError = '';
+
+        // Always revalidate in background (stale-while-revalidate).
         this.lmService.getFullTimeline(leadId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (res) => {
-                    // Backend returns newest-first; reverse so oldest appears at top
+                    this.dataCache.set(cacheKey, res, TTL_MS);
                     this.timelineEvents = mapApiEventsToUi([...res.events].reverse());
-                    // Sync lead summary back into the selected lead
-                    if (this.selectedLead) {
-                        const s = res.lead_summary;
-                        this.selectedLead = {
-                            ...this.selectedLead,
-                            name:           s.name ?? this.selectedLead.name,
-                            phone_number:   s.phone_number ?? this.selectedLead.phone_number,
-                            status: {
-                                ...this.selectedLead.status,
-                                current: s.current_status,
-                            },
-                            follow_up_date: s.follow_up_date,
-                            creation_note:  s.created_by ?? null,
-                            extra_data:     s.extra_data,
-                        };
-                    }
-                    // Build callStatus from lead_summary
-                    const summary = res.lead_summary;
-                    this.callStatus = {
-                        status_label:   summary.current_status,
-                        follow_up_date: summary.follow_up_date
-                            ? new Date(summary.follow_up_date).toLocaleDateString()
-                            : null,
-                        follow_up_time: summary.follow_up_date
-                            ? new Date(summary.follow_up_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                            : null,
-                    };
+                    this.applyLeadSummary(res.lead_summary);
                     this.isLoadingTimeline = false;
                 },
                 error: () => {
@@ -377,6 +366,32 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                     this.isLoadingTimeline = false;
                 },
             });
+    }
+
+    private applyLeadSummary(s: FullTimelineResponse['lead_summary']): void {
+        if (this.selectedLead) {
+            this.selectedLead = {
+                ...this.selectedLead,
+                name:           s.name ?? this.selectedLead.name,
+                phone_number:   s.phone_number ?? this.selectedLead.phone_number,
+                status: {
+                    ...this.selectedLead.status,
+                    current: s.current_status,
+                },
+                follow_up_date: s.follow_up_date,
+                creation_note:  s.created_by ?? null,
+                extra_data:     s.extra_data,
+            };
+        }
+        this.callStatus = {
+            status_label:   s.current_status,
+            follow_up_date: s.follow_up_date
+                ? new Date(s.follow_up_date).toLocaleDateString()
+                : null,
+            follow_up_time: s.follow_up_date
+                ? new Date(s.follow_up_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                : null,
+        };
     }
 
     // ── Campaign change ──────────────────────────────────────────────────────

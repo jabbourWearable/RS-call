@@ -22,6 +22,7 @@ import {
     DEFAULT_PAGE_SIZE,
     PAGE_SIZE_CAP,
 } from '../services/contacts/contact.models';
+import { DataCacheService } from '../services/data-cache/data-cache.service';
 
 const LS_EXTRA_COLS_KEY = 'contacts_visible_extra_cols';
 const LS_PAGE_SIZE_KEY  = 'kolligent.contacts.pageSize';
@@ -103,10 +104,15 @@ export class CContactsComponent implements OnInit {
     deleteSubmitting = false;
 
     private readonly destroyRef = inject(DestroyRef);
+    private skipNextLoadingSpinner = false;
+
+    private static readonly CONTACTS_CACHE_KEY = 'contacts-list:default';
+    private static readonly CONTACTS_CACHE_TTL_MS = 2 * 60 * 1000;
 
     constructor(
         private contactService: ContactService,
         private translate: TranslateService,
+        private dataCache: DataCacheService,
     ) {
         this.trigger$
             .pipe(
@@ -116,7 +122,11 @@ export class CContactsComponent implements OnInit {
                     && a.page === b.page && a.pageSize === b.pageSize
                     && a.q === b.q && a.nonce === b.nonce,
                 ),
-                tap(() => { this.isLoading = true; this.errorMessage = ''; }),
+                tap(() => {
+                    if (!this.skipNextLoadingSpinner) { this.isLoading = true; }
+                    this.skipNextLoadingSpinner = false;
+                    this.errorMessage = '';
+                }),
                 switchMap((t) => {
                     if (t === null) { return of(null); }
                     const params = this.toParams(t);
@@ -132,12 +142,23 @@ export class CContactsComponent implements OnInit {
             )
             .subscribe((res: Paginated<Contact> | null) => {
                 if (res === null) { return; }
+                if (this.currentPage === 1 && this.pageSize === DEFAULT_PAGE_SIZE && !this.searchQuery) {
+                    this.dataCache.set(CContactsComponent.CONTACTS_CACHE_KEY, res, CContactsComponent.CONTACTS_CACHE_TTL_MS);
+                }
                 this.applyPage(res);
                 this.isLoading = false;
             });
     }
 
     ngOnInit(): void {
+        const cached = this.dataCache.get<Paginated<Contact>>(
+            CContactsComponent.CONTACTS_CACHE_KEY,
+            CContactsComponent.CONTACTS_CACHE_TTL_MS,
+        );
+        if (cached) {
+            this.applyPage(cached);
+            this.skipNextLoadingSpinner = true;
+        }
         this.fetch();
     }
 

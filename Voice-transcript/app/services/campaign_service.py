@@ -83,9 +83,12 @@ class CampaignService:
             .where(Campaign.campaign_id == campaign.campaign_id)
             .options(selectinload(Campaign.settings))
         )
-        # Invalidate the org's campaigns-list cache (feature 021, FR-007).
-        # The per-campaign cache key did not exist yet, so no need to bust it.
-        await cache_helper.invalidate(_campaigns_overviews_key(current_user.org_id))
+        # Invalidate campaigns list + dashboard cache so the new campaign
+        # appears immediately in the Leads and Lead Management dropdowns.
+        await cache_helper.invalidate(
+            _campaigns_overviews_key(current_user.org_id),
+            f"dashboard:overview:{current_user.org_id}",
+        )
         return result.scalars().first()
 
     # ── LIST CAMPAIGNS ────────────────────────────────────────────────────────
@@ -207,6 +210,7 @@ class CampaignService:
         await cache_helper.invalidate(
             _campaign_overview_key(current_user.org_id, campaign_id),
             _campaigns_overviews_key(current_user.org_id),
+            f"dashboard:overview:{current_user.org_id}",
         )
         return settings
 
@@ -270,6 +274,7 @@ class CampaignService:
         await cache_helper.invalidate(
             _campaign_overview_key(current_user.org_id, campaign_id),
             _campaigns_overviews_key(current_user.org_id),
+            f"dashboard:overview:{current_user.org_id}",
         )
         return campaign
 
@@ -458,5 +463,6 @@ class CampaignService:
         await cache_helper.invalidate(
             _campaign_overview_key(current_user.org_id, campaign_id),
             _campaigns_overviews_key(current_user.org_id),
+            f"dashboard:overview:{current_user.org_id}",
         )
         return None
