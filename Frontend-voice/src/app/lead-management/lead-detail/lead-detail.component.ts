@@ -5,6 +5,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 import { LeadManagementItem, PerformanceStats, Representative } from '../lead-management.models';
 import { TwilioVoiceService } from '../twilio-voice.service';
+import { WhatsappLinkService } from '../../services/whatsapp/whatsapp-link.service';
 import { DateInputLangDirective } from '../../common/date-input-lang.directive';
 import { FlatpickrDateDirective } from '../../common/flatpickr-date.directive';
 
@@ -30,6 +31,7 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     @Input() representatives: Representative[] = [];
     @Input() performance: PerformanceStats | null = null;
     @Input() isRollActive = false;
+    @Input() rollCallActive = false;
     @Input() activeCallId: string | null = null;
     @Input() statusGateActive = false;
 
@@ -37,14 +39,17 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     @Output() statusPreview = new EventEmitter<string>();
     @Output() callInitiated = new EventEmitter<string>(); // lead_id
     @Output() callEnded = new EventEmitter<string | null>(); // call_id
+    @Output() callHungOut = new EventEmitter<string | null>(); // call_id — hang out during roll
 
     private twilioService = inject(TwilioVoiceService);
+    private waLink = inject(WhatsappLinkService);
 
     currentTab: 'actions' | 'performance' = 'actions';
 
     // Call controls state
     isCallActive = false;
     isMuted = false;
+    isHangingOut = false;
 
     // Form state
     selectedStatus = '';
@@ -97,6 +102,7 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
             this.commentText = '';
             this.isCallActive = false;
             this.isMuted = false;
+            this.isHangingOut = false;
             this.hasUnsavedChanges = false;
             this.isSaving = false;
 
@@ -128,6 +134,15 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
         this.callEnded.emit(this.activeCallId);
         this.isCallActive = false;
         this.isMuted = false;
+    }
+
+    hangOut(): void {
+        // Disconnect the agent's WebRTC leg without stopping the roll.
+        // The backend terminates the conference → Twilio fires the recording
+        // webhook → transcript + AI run automatically, same as a normal hang-up.
+        this.twilioService.hangup();
+        this.isHangingOut = true;
+        this.callHungOut.emit(this.activeCallId);
     }
 
     toggleMute(): void {
@@ -178,6 +193,15 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
         this.commentText = '';
         this.hasUnsavedChanges = false;
         this.isSaving = false;
+    }
+
+    openLeadWhatsApp(): void {
+        let phone = this.lead?.phone_number ?? '';
+        if (phone.startsWith('0')) {
+            phone = '+972' + phone.slice(1);
+        }
+        const url = this.waLink.buildChatUrl(phone, '');
+        if (url) window.open(url, '_blank');
     }
 
     getStatusI18n(status: string): string {

@@ -216,6 +216,10 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
 
     // ── Auto Dialer toggle ────────────────────────────────────────────────
 
+    get rollCallActive(): boolean {
+        return this.rollStats?.currentLead?.callStatus === 'in_progress';
+    }
+
     onAutoDialerClicked(): void {
         if (!this.selectedCampaignId) return;
 
@@ -586,6 +590,24 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                     this.timelineEvents = [...this.timelineEvents, event];
                 },
             });
+    }
+
+    // ── Hang out (agent disconnects from roll call without stopping the roll) ──
+
+    onCallHungOut(callId: string | null): void {
+        const effectiveCallId = callId ?? this.rollService.rollStats?.currentCallId ?? null;
+        if (effectiveCallId) {
+            this.lmService.hangupCall(effectiveCallId)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: () => {
+                        console.log('[LeadManagement] Roll call hung out:', effectiveCallId);
+                    },
+                    error: (err) => {
+                        console.error('[LeadManagement] Failed to hang out on backend:', err);
+                    },
+                });
+        }
     }
 
     // ── Call ended (hangup from agent) ────────────────────────────────────────

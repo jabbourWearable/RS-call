@@ -405,6 +405,7 @@
     "TAB_MY_PERFORMANCE": "أدائي",
     "BTN_CALL": "اتصال",
     "BTN_HANGUP": "إنهاء المكالمة",
+    "BTN_HANG_OUT": "إنهاء المكالمة",
     "LEAD_STATUS": "حالة العميل",
     "STATUS_DETAILS": "تفاصيل الحالة",
     "REPRESENTATIVE": "المندوب",
@@ -523,7 +524,13 @@
     "PAUSED_SUBTITLE_NO_ANSWER": "لم يرد هذا العميل وسيتم إعادة الاتصال به تلقائياً بعد انتهاء فترة الانتظار.",
     "KEEP_AND_PROCEED": "الإبقاء على الحالة والمتابعة",
     "PROCEED_ERROR": "فشل الانتقال للمكالمة التالية. يرجى المحاولة مجدداً.",
-    "PAUSED_COORDINATOR_UNAVAILABLE": "متوقف مؤقتاً — خدمة التنسيق غير متاحة. سيُستأنف تلقائياً."
+    "PAUSED_COORDINATOR_UNAVAILABLE": "متوقف مؤقتاً — خدمة التنسيق غير متاحة. سيُستأنف تلقائياً.",
+    "POST_CALL_TITLE": "حدد نتيجة لـ {{name}}",
+    "POST_CALL_SUBTITLE": "انتهت المكالمة. اختر حالة قبل أن تبدأ المكالمة التالية.",
+    "WRAPUP_COUNTDOWN": "{{seconds}} ثانية متبقية",
+    "WRAPUP_EXPIRED": "انتهى الوقت — لم تتغير حالة {{name}}. الانتقال إلى العميل التالي.",
+    "PROCEED_BLOCKED_ACTIVE_CALL": "لا تزال متصلاً بمكالمة. يرجى إنهاء المكالمة قبل المتابعة.",
+    "WRAPUP_TIMEOUT_LABEL": "وقت إنهاء المكالمة (ثانية)"
   },
   "CAMPAIGN_SETTINGS": {
     "SUMMARY_PROMPT_LABEL": "نص تلخيص الذكاء الاصطناعي",
