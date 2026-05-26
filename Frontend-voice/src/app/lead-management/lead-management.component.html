@@ -128,12 +128,14 @@
             [representatives]="representatives"
             [performance]="performance"
             [isRollActive]="isRollActive"
+            [rollCallActive]="rollCallActive"
             [activeCallId]="activeCallId"
             [statusGateActive]="statusGateActive"
             (statusChanged)="onStatusChanged($event)"
             (statusPreview)="onStatusPreview($event)"
             (callInitiated)="onCallInitiated($event)"
             (callEnded)="onCallEnded($event)"
+            (callHungOut)="onCallHungOut($event)"
         ></app-lead-detail>
     </div>
 </div>

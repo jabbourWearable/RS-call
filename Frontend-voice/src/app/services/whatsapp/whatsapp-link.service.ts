@@ -6,10 +6,12 @@ export class WhatsappLinkService {
         if (!e164Number) {
             return null;
         }
+        const hasPlus = e164Number.startsWith('+');
         const digits = e164Number.replace(/\D/g, '');
         if (!digits) {
             return null;
         }
-        return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+        const number = hasPlus ? `+${digits}` : digits;
+        return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
     }
 }
