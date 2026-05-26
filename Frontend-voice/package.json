@@ -39,6 +39,7 @@
     "@tailwindcss/postcss": "^4.1.11",
     "@twilio/voice-sdk": "^2.18.1",
     "apexcharts": "^5.3.3",
+    "flatpickr": "^4.6.13",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.2",
     "ng-apexcharts": "^2.0.0",

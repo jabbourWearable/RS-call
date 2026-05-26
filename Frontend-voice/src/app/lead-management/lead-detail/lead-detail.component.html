@@ -194,10 +194,12 @@
                         <div class="flex-1 relative group">
                             <i class="material-symbols-outlined !text-[16px] absolute ltr:left-[10px] rtl:right-[10px] top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-[1]">calendar_today</i>
                             <input
-                                type="date"
+                                type="text"
+                                fpDate
                                 [(ngModel)]="followUpDate"
                                 (ngModelChange)="markDirty()"
                                 name="followUpDate"
+                                placeholder="yyyy-mm-dd"
                                 class="w-full h-[44px] rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#15203c] ltr:pl-[32px] rtl:pr-[32px] ltr:pr-[10px] rtl:pl-[10px] outline-0 transition-all focus:border-primary-500 cursor-pointer hover:border-primary-300 dark:hover:border-primary-600 appearance-none"
                             >
                         </div>

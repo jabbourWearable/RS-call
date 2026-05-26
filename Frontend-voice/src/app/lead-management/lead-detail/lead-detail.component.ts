@@ -5,6 +5,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 import { LeadManagementItem, PerformanceStats, Representative } from '../lead-management.models';
 import { TwilioVoiceService } from '../twilio-voice.service';
+import { DateInputLangDirective } from '../../common/date-input-lang.directive';
+import { FlatpickrDateDirective } from '../../common/flatpickr-date.directive';
 
 const STATUS_I18N: Record<string, string> = {
     'ממתין':        'LEAD_MANAGEMENT.STATUS_PENDING',
@@ -19,7 +21,7 @@ const STATUS_I18N: Record<string, string> = {
 @Component({
     selector: 'app-lead-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, TranslateModule],
+    imports: [CommonModule, FormsModule, TranslateModule, DateInputLangDirective, FlatpickrDateDirective],
     templateUrl: './lead-detail.component.html',
     styleUrls: ['./lead-detail.component.scss'],
 })

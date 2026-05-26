@@ -20,7 +20,7 @@ export class App {
         private viewportScroller: ViewportScroller,
         private translate: TranslateService
     ) {
-        const saved = localStorage.getItem('lang') || 'en';
+        const saved = localStorage.getItem('trezo_lang') || 'en';
         translate.setFallbackLang('en');
         translate.use(saved);
         this.router.events.subscribe((event: Event) => {

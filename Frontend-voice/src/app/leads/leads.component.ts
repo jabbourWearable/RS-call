@@ -3,6 +3,8 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { DateInputLangDirective } from '../common/date-input-lang.directive';
+import { FlatpickrDateDirective } from '../common/flatpickr-date.directive';
 import { BehaviorSubject, of } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -60,7 +62,7 @@ interface LeadFetchTrigger {
 
 @Component({
     selector: 'app-leads',
-    imports: [RouterLink, CommonModule, FormsModule, TranslateModule],
+    imports: [RouterLink, CommonModule, FormsModule, TranslateModule, DateInputLangDirective, FlatpickrDateDirective],
     templateUrl: './leads.component.html',
     styleUrl: './leads.component.scss'
 })
