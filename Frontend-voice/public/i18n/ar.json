@@ -82,6 +82,7 @@
     "SETTINGS_ALGORITHM": "خوارزمية الاتصال",
     "SETTINGS_COOLDOWN": "وقت الانتظار",
     "SETTINGS_MINUTES": "دقيقة",
+    "RING_TIMEOUT_SECONDS": "أقصى مدة للرنين (ثواني)",
     "SETTINGS_STATUSES": "حالات العملاء (مفصولة بفواصل)",
     "SETTINGS_PHONE_NONE": "— بدون —",
     "SETTINGS_NO_PHONES": "لا توجد أرقام هاتف في مؤسستك. أضفها في إعدادات التطبيق.",

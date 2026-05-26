@@ -82,6 +82,7 @@
     "SETTINGS_ALGORITHM": "Calling Algorithm",
     "SETTINGS_COOLDOWN": "Cooldown",
     "SETTINGS_MINUTES": "min",
+    "RING_TIMEOUT_SECONDS": "Max Ring Duration (seconds)",
     "SETTINGS_STATUSES": "Lead Statuses (comma-separated)",
     "SETTINGS_PHONE_NONE": "— None —",
     "SETTINGS_NO_PHONES": "No phone numbers in your organization. Add them in App Settings.",

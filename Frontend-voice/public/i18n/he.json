@@ -82,6 +82,7 @@
     "SETTINGS_ALGORITHM": "אלגוריתם חיוג",
     "SETTINGS_COOLDOWN": "זמן המתנה",
     "SETTINGS_MINUTES": "דק'",
+    "RING_TIMEOUT_SECONDS": "זמן צלצול מקסימלי (שניות)",
     "SETTINGS_STATUSES": "סטטוסי לידים (מופרדים בפסיק)",
     "SETTINGS_PHONE_NONE": "— ללא —",
     "SETTINGS_NO_PHONES": "אין מספרי טלפון בארגון שלך. הוסף אותם בהגדרות מערכת.",
