@@ -217,7 +217,8 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     // ── Auto Dialer toggle ────────────────────────────────────────────────
 
     get rollCallActive(): boolean {
-        return this.rollStats?.currentLead?.callStatus === 'in_progress';
+        const s = this.rollStats?.currentLead?.callStatus;
+        return s === 'in_progress' || s === 'ringing' || s === 'initiated';
     }
 
     onAutoDialerClicked(): void {
