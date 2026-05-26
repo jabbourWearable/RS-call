@@ -16,9 +16,6 @@ from app.services import lock_service
 
 logger = logging.getLogger(__name__)
 
-# Seconds to wait for agent status confirmation before auto-proceeding
-ROLL_PAUSE_TIMEOUT_SECONDS = 60
-
 # Hard minimum cooldown between consecutive dials of the same lead, regardless
 # of campaign cooldown_minutes. Prevents immediate re-dial loops when a call
 # ends quickly (e.g. no-answer auto-advance). Must be larger than Twilio's
@@ -221,18 +218,11 @@ class RollService:
         )
         calls_no_answer = no_answer_result.scalar() or 0
 
-        # ── 60-second auto-proceed timeout ───────────────────────────────────
-        if settings_obj.roll_paused and settings_obj.roll_paused_at:
-            paused_at = settings_obj.roll_paused_at.replace(tzinfo=None) if settings_obj.roll_paused_at.tzinfo else settings_obj.roll_paused_at
-            elapsed = datetime.utcnow() - paused_at
-            if elapsed.total_seconds() > ROLL_PAUSE_TIMEOUT_SECONDS:
-                print(f"⏱ Roll pause timeout for campaign {campaign_id} — auto-proceeding")
-                settings_obj.roll_paused = False
-                settings_obj.roll_paused_at = None
-                await db.commit()
-                await RollService._advance_roll(db=db, campaign_id=campaign_id, current_user=current_user)
-                # Re-read settings to reflect updated state
-                settings_obj = await RollService._get_settings(db, campaign_id)
+        # ── Forced status: a paused roll stays paused indefinitely ───────────
+        # (feature 026-force-status-update, FR-002a). There is intentionally no
+        # time-based auto-proceed: the roll only advances when the agent records
+        # a status (proceed_roll) or stops the roll. roll_paused_at is retained
+        # for display/telemetry but no longer drives any advance.
 
         # ── Current call query (active if not paused, most recent if paused) ─
         if settings_obj.roll_paused:

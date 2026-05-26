@@ -520,10 +520,10 @@
   },
   "ROLL": {
     "PAUSED_TITLE": "Call Ended — Update Status",
-    "PAUSED_SUBTITLE": "Update this lead's status before continuing to the next call. Press Enter or click the button to keep the current status.",
+    "PAUSED_SUBTITLE": "Record a status for this lead to continue to the next call.",
     "AUTO_SET_STATUS": "Auto-set: Didn't Answer",
     "PAUSED_SUBTITLE_NO_ANSWER": "This lead didn't answer and will be automatically recalled after the cooldown period.",
-    "KEEP_AND_PROCEED": "Keep Status & Continue",
+    "STATUS_REQUIRED_REMINDER": "Please record this lead's status to continue.",
     "PROCEED_ERROR": "Failed to proceed to next call. Please try again.",
     "PAUSED_COORDINATOR_UNAVAILABLE": "Paused — coordinator unavailable. Will resume automatically.",
     "POST_CALL_TITLE": "Set outcome for {{name}}",
