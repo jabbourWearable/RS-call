@@ -18,12 +18,14 @@ import { RollStats } from './lead-management.models';
  *  - Expose reactive state (rollStats$, isActive$, error$, currentLeadChanged$)
  *  - Detect natural roll completion (backend returns roll_active: false)
  *  - Clean up everything on destroy or campaign switch
+ *  - Optimistic hangup: UI transitions immediately on click, rolls back on failure
  */
 @Injectable({ providedIn: 'root' })
 export class RollService implements OnDestroy {
 
     // ── Configuration ────────────────────────────────────────────────────────
     private readonly POLL_INTERVAL = 9000; // 9 seconds — see specs/015-polling-optimizations
+    private readonly OPTIMISTIC_ROLLBACK_MS = 8000; // see specs/029-hangup-optimistic-ui
 
     // ── Internal state ───────────────────────────────────────────────────────
     private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -35,6 +37,12 @@ export class RollService implements OnDestroy {
     private readonly CALL_END_RETRY_MAX = 3;
     private readonly CALL_END_RETRY_INTERVAL_MS = 1200;
     private readonly destroy$ = new Subject<void>();
+
+    // ── Optimistic hangup state ──────────────────────────────────────────────
+    private readonly _isEndingOptimistically$ = new BehaviorSubject<boolean>(false);
+    private readonly _optimisticRollback$ = new Subject<void>();
+    private _optimisticCallId: string | null = null;
+    private _rollbackTimer: ReturnType<typeof setTimeout> | null = null;
 
     // ── Public observables ───────────────────────────────────────────────────
     private readonly _isActive$ = new BehaviorSubject<boolean>(false);
@@ -50,6 +58,10 @@ export class RollService implements OnDestroy {
     readonly error$: Observable<string> = this._error$.asObservable();
     /** Fires when the roll pauses on a new lead (different lead_id from last) */
     readonly currentLeadChanged$: Observable<string> = this._currentLeadChanged$.asObservable();
+    /** True while an optimistic hangup is in-flight (UI forced to ended state). */
+    readonly isEndingOptimistically$: Observable<boolean> = this._isEndingOptimistically$.asObservable();
+    /** Fires when an optimistic hangup must be rolled back (error or timeout). */
+    readonly optimisticRollback$: Observable<void> = this._optimisticRollback$.asObservable();
 
     /**
      * True from the moment a roll is started until the first roll-status response
@@ -65,6 +77,7 @@ export class RollService implements OnDestroy {
     // ── Getters for synchronous checks ───────────────────────────────────
     get isActive(): boolean { return this._isActive$.getValue(); }
     get rollStats(): RollStats | null { return this._rollStats$.getValue(); }
+    get isEndingOptimistically(): boolean { return this._isEndingOptimistically$.getValue(); }
 
     /** Clear the current error message */
     clearError(): void {
@@ -304,6 +317,15 @@ export class RollService implements OnDestroy {
                     this._rollStats$.next(stats);
                     this._isPaused$.next(res.roll_paused);
 
+                    // First-wins confirmation: if an optimistic hangup is in-flight
+                    // and the poll shows the call is no longer the current call,
+                    // treat it as server-confirmed (research R3, T007).
+                    if (this.isEndingOptimistically && this._optimisticCallId !== null) {
+                        if (stats.currentCallId !== this._optimisticCallId) {
+                            this.confirmOptimisticHangup(this._optimisticCallId);
+                        }
+                    }
+
                     // Emit lead change whenever the roll moves to a new lead (paused or mid-call)
                     if (res.current_lead && res.current_lead.lead_id !== this.lastLeadId) {
                         this.lastLeadId = res.current_lead.lead_id;
@@ -368,6 +390,7 @@ export class RollService implements OnDestroy {
         // fired by hangup() below sees isActive = false and exits immediately.
         this._isActive$.next(false);
         this.clearCallEndRetry();
+        this.clearOptimisticHangup();
         this.stopPolling();
         this.tabFlash.stop();
         this.twilioService.hangup();
@@ -377,6 +400,57 @@ export class RollService implements OnDestroy {
         this.activeCampaignId = null;
         this.lastLeadId = null;
         this.consecutivePollFailures = 0;
+    }
+
+    // ── Optimistic hangup ────────────────────────────────────────────────────
+
+    /**
+     * Begin an optimistic hangup for the given call.
+     * Sets the ended visual immediately (≤100ms) and fires the backend request
+     * in the background. Rolls back on failure or after OPTIMISTIC_ROLLBACK_MS.
+     * Single-flight: re-entrant calls while ending are no-ops (FR-002 / SC-004).
+     */
+    beginOptimisticHangup(callId: string | null): void {
+        if (this.isEndingOptimistically) return; // single-flight guard (T020)
+        if (!callId) return; // nothing to hang up server-side
+
+        this._optimisticCallId = callId;
+        this._isEndingOptimistically$.next(true);
+
+        // Arm the 8s safety rollback timer (research R4).
+        this._rollbackTimer = setTimeout(() => {
+            this._rollbackTimer = null;
+            this.rollbackOptimisticHangup(callId);
+        }, this.OPTIMISTIC_ROLLBACK_MS);
+
+        // Fire the backend hangup in the background.
+        this.lmService.hangupCall(callId)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: () => this.confirmOptimisticHangup(callId),
+                error: () => this.rollbackOptimisticHangup(callId),
+            });
+    }
+
+    private confirmOptimisticHangup(callId: string | null): void {
+        if (callId !== this._optimisticCallId) return; // stale-guard
+        this.clearOptimisticHangup();
+    }
+
+    private rollbackOptimisticHangup(callId: string | null): void {
+        if (callId !== this._optimisticCallId) return; // stale-guard
+        if (!this.isEndingOptimistically) return; // already cleared
+        this.clearOptimisticHangup();
+        this._optimisticRollback$.next();
+    }
+
+    private clearOptimisticHangup(): void {
+        if (this._rollbackTimer) {
+            clearTimeout(this._rollbackTimer);
+            this._rollbackTimer = null;
+        }
+        this._optimisticCallId = null;
+        this._isEndingOptimistically$.next(false);
     }
 
     // ── Angular lifecycle ────────────────────────────────────────────────────

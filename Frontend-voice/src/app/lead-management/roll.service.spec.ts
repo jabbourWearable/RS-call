@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { Call } from '@twilio/voice-sdk';
 
@@ -46,7 +46,7 @@ describe('RollService', () => {
 
     beforeEach(() => {
         lmSpy = jasmine.createSpyObj('LeadManagementService', [
-            'getRollStatus', 'startRoll', 'stopRoll', 'getTwilioToken',
+            'getRollStatus', 'startRoll', 'stopRoll', 'getTwilioToken', 'hangupCall',
         ]);
         twilioSpy = jasmine.createSpyObj('TwilioVoiceService', [
             'initialize', 'hangup', 'destroy', 'setMute', 'toggleMute', 'sendDigits',
@@ -180,6 +180,131 @@ describe('RollService', () => {
             incomingSubj.next({} as Call); // call connects
 
             expect(tabFlashSpy.start).not.toHaveBeenCalled();
+        });
+    });
+
+    // ── Optimistic hangup — US1: instant feedback (T011) ────────────────────
+
+    describe('optimistic hangup — instant feedback (US1)', () => {
+        let hangupSubject: Subject<any>;
+
+        // Use a Subject (not of()) so the HTTP response doesn't resolve synchronously,
+        // allowing assertions on intermediate state.
+        beforeEach(() => {
+            hangupSubject = new Subject<any>();
+            lmSpy.hangupCall.and.returnValue(hangupSubject.asObservable());
+        });
+
+        afterEach(() => {
+            hangupSubject.complete();
+        });
+
+        it('sets isEndingOptimistically synchronously on beginOptimisticHangup', () => {
+            expect(service.isEndingOptimistically).toBeFalse();
+            service.beginOptimisticHangup('call-123');
+            expect(service.isEndingOptimistically).toBeTrue();
+        });
+
+        it('emits isEndingOptimistically$ = true synchronously', () => {
+            let emitted = false;
+            service.isEndingOptimistically$.subscribe(v => { if (v) emitted = true; });
+            service.beginOptimisticHangup('call-123');
+            expect(emitted).toBeTrue();
+        });
+
+        it('calls hangupCall on the backend with the provided callId', () => {
+            service.beginOptimisticHangup('call-abc');
+            expect(lmSpy.hangupCall).toHaveBeenCalledWith('call-abc');
+        });
+
+        it('clears isEndingOptimistically on HTTP 200 (confirm path)', () => {
+            service.beginOptimisticHangup('call-123');
+            expect(service.isEndingOptimistically).toBeTrue();
+            hangupSubject.next({ success: true }); // simulate HTTP 200
+            expect(service.isEndingOptimistically).toBeFalse();
+        });
+
+        it('stale-guard: confirm with mismatched callId does not clear the flag', () => {
+            service.beginOptimisticHangup('call-REAL');
+            expect(service.isEndingOptimistically).toBeTrue();
+            (service as any)['confirmOptimisticHangup']('call-STALE');
+            expect(service.isEndingOptimistically).toBeTrue(); // still true — stale id ignored
+            (service as any)['clearOptimisticHangup'](); // clean up timer
+        });
+    });
+
+    // ── Optimistic hangup — US2: rollback (T019) ─────────────────────────────
+
+    describe('optimistic hangup — rollback (US2)', () => {
+        it('rolls back and emits optimisticRollback$ on HTTP error', () => {
+            lmSpy.hangupCall.and.returnValue(throwError(() => new Error('server error')));
+
+            let rollbackEmitted = false;
+            service.optimisticRollback$.subscribe(() => { rollbackEmitted = true; });
+
+            service.beginOptimisticHangup('call-fail');
+
+            expect(service.isEndingOptimistically).toBeFalse();
+            expect(rollbackEmitted).toBeTrue();
+        });
+
+        it('rolls back after 8s timeout with no confirmation', fakeAsync(() => {
+            const hangupSubject = new Subject<any>();
+            lmSpy.hangupCall.and.returnValue(hangupSubject.asObservable());
+
+            let rollbackEmitted = false;
+            service.optimisticRollback$.subscribe(() => { rollbackEmitted = true; });
+
+            service.beginOptimisticHangup('call-slow');
+            expect(service.isEndingOptimistically).toBeTrue();
+
+            tick(8000); // advance to rollback timeout
+
+            expect(service.isEndingOptimistically).toBeFalse();
+            expect(rollbackEmitted).toBeTrue();
+        }));
+
+        it('does NOT roll back if confirmation arrives before 8s', fakeAsync(() => {
+            const hangupSubject = new Subject<any>();
+            lmSpy.hangupCall.and.returnValue(hangupSubject.asObservable());
+
+            let rollbackEmitted = false;
+            service.optimisticRollback$.subscribe(() => { rollbackEmitted = true; });
+
+            service.beginOptimisticHangup('call-fast');
+            tick(3000); // before 8s timeout
+
+            hangupSubject.next({ success: true }); // HTTP 200 arrives
+            hangupSubject.complete();
+
+            tick(5000); // timer would have fired, but was cleared
+
+            expect(rollbackEmitted).toBeFalse();
+            expect(service.isEndingOptimistically).toBeFalse();
+        }));
+    });
+
+    // ── Optimistic hangup — US3: single-flight guard (T022) ─────────────────
+
+    describe('optimistic hangup — single-flight guard (US3)', () => {
+        it('ignores a second beginOptimisticHangup call while ending is already in-flight', () => {
+            const hangupSubject = new Subject<any>();
+            lmSpy.hangupCall.and.returnValue(hangupSubject.asObservable());
+
+            service.beginOptimisticHangup('call-1');
+            service.beginOptimisticHangup('call-2'); // should be no-op
+
+            expect(lmSpy.hangupCall).toHaveBeenCalledTimes(1);
+            expect(lmSpy.hangupCall).toHaveBeenCalledWith('call-1');
+
+            hangupSubject.next({}); // clean up
+            hangupSubject.complete();
+        });
+
+        it('no-ops when callId is null', () => {
+            service.beginOptimisticHangup(null);
+            expect(service.isEndingOptimistically).toBeFalse();
+            expect(lmSpy.hangupCall).not.toHaveBeenCalled();
         });
     });
 });
