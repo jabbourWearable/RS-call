@@ -438,6 +438,7 @@
     "ROLL_ERROR_START_FAILED": "לא ניתן להפעיל את החייגן האוטומטי. נסה שנית",
     "ROLL_ERROR_TWILIO_INIT": "לא ניתן להתחבר לשירות השיחות. בדוק את החיבור ונסה שנית",
     "ROLL_ERROR_CONNECTION_LOST": "החיבור לסטטוס החייגן האוטומטי נותק. הסבב הופסק",
+    "HANGUP_FAILED_TOAST": "ניתוק השיחה נכשל — השיחה עדיין פעילה.",
     "TAB_ALERT_INCOMING": "📞 שיחה נכנסת",
     "STATUS_GATE_REQUIRED": "עדכן סטטוס לפני המשך לשיחה הבאה",
     "BRIEFING": {

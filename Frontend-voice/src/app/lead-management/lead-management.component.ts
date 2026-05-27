@@ -26,6 +26,8 @@ import { RollService } from './roll.service';
 import { TwilioVoiceService } from './twilio-voice.service';
 import { OrgUser, FullTimelineResponse } from '../services/lead-management/lead-management-api.models';
 import { DataCacheService } from '../services/data-cache/data-cache.service';
+import { ToastService } from '../common/toast/toast.service';
+import { ToastComponent } from '../common/toast/toast.component';
 
 // Stored user_id after login (set by auth service / interceptor)
 function getStoredUserId(): string {
@@ -44,6 +46,7 @@ const LS_LAST_LEAD_KEY     = 'lm_last_lead_id';
         LeadListComponent,
         LeadTimelineComponent,
         LeadDetailComponent,
+        ToastComponent,
     ],
     templateUrl: './lead-management.component.html',
     styleUrls: ['./lead-management.component.scss'],
@@ -121,6 +124,7 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         public twilioService: TwilioVoiceService,
         private liveEvents: LiveEventsService,
         private dataCache: DataCacheService,
+        private toast: ToastService,
     ) {}
 
     ngOnInit(): void {
@@ -228,11 +232,18 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                     this.onLeadSelected(lead);
                 }
             });
+
+        // Show a toast when the optimistic hangup rolls back (failure or timeout).
+        this.rollService.optimisticRollback$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.toast.show('LEAD_MANAGEMENT.HANGUP_FAILED_TOAST'));
     }
 
     // ── Auto Dialer toggle ────────────────────────────────────────────────
 
     get rollCallActive(): boolean {
+        // Optimistic override: force call-ended visual immediately on Hang Out click (T008).
+        if (this.rollService.isEndingOptimistically) return false;
         const s = this.rollStats?.currentLead?.callStatus;
         return s === 'in_progress' || s === 'ringing' || s === 'initiated';
     }
@@ -620,18 +631,8 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
 
     onCallHungOut(callId: string | null): void {
         const effectiveCallId = callId ?? this.rollService.rollStats?.currentCallId ?? null;
-        if (effectiveCallId) {
-            this.lmService.hangupCall(effectiveCallId)
-                .pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: () => {
-                        console.log('[LeadManagement] Roll call hung out:', effectiveCallId);
-                    },
-                    error: (err) => {
-                        console.error('[LeadManagement] Failed to hang out on backend:', err);
-                    },
-                });
-        }
+        // Route through optimistic hangup: UI already shows ended, backend fires in background.
+        this.rollService.beginOptimisticHangup(effectiveCallId);
     }
 
     // ── Call ended (hangup from agent) ────────────────────────────────────────
@@ -640,19 +641,8 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         const effectiveCallId = callId ?? (
             this.isRollActive ? (this.rollService.rollStats?.currentCallId ?? null) : null
         );
-        if (effectiveCallId) {
-            // Tell the backend to terminate the conference/call
-            this.lmService.hangupCall(effectiveCallId)
-                .pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: () => {
-                        console.log('[LeadManagement] Call terminated on backend:', effectiveCallId);
-                    },
-                    error: (err) => {
-                        console.error('[LeadManagement] Failed to hangup on backend:', err);
-                    },
-                });
-        }
+        // Route through optimistic hangup: UI already shows ended, backend fires in background.
+        this.rollService.beginOptimisticHangup(effectiveCallId);
         this.activeCallId = null;
     }
 

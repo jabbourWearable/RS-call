@@ -5,6 +5,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 import { LeadManagementItem, PerformanceStats, Representative } from '../lead-management.models';
 import { TwilioVoiceService } from '../twilio-voice.service';
+import { RollService } from '../roll.service';
 import { WhatsappLinkService } from '../../services/whatsapp/whatsapp-link.service';
 import { DateInputLangDirective } from '../../common/date-input-lang.directive';
 import { FlatpickrDateDirective } from '../../common/flatpickr-date.directive';
@@ -42,6 +43,7 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     @Output() callHungOut = new EventEmitter<string | null>(); // call_id — hang out during roll
 
     private twilioService = inject(TwilioVoiceService);
+    private rollService = inject(RollService);
     private waLink = inject(WhatsappLinkService);
 
     currentTab: 'actions' | 'performance' = 'actions';
@@ -70,6 +72,7 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
 
     // Twilio subscription
     private incomingSub: Subscription | null = null;
+    private rollbackSub: Subscription | null = null;
 
     ngOnInit(): void {
         // Subscribe to Twilio incoming call state.
@@ -81,10 +84,18 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
                 this.isMuted = false;
             }
         });
+
+        // Restore call controls if the optimistic hangup fails or times out (T017).
+        this.rollbackSub = this.rollService.optimisticRollback$.subscribe(() => {
+            this.isCallActive = true;
+            this.isMuted = false;
+            this.isHangingOut = false;
+        });
     }
 
     ngOnDestroy(): void {
         this.incomingSub?.unsubscribe();
+        this.rollbackSub?.unsubscribe();
     }
 
     ngOnChanges(changes: SimpleChanges): void {
@@ -128,11 +139,10 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     }
 
     hangUp(): void {
-        // Disconnect the browser-side WebRTC call
         this.twilioService.hangup();
-        // Tell the parent to terminate the call on the backend too
         this.callEnded.emit(this.activeCallId);
         this.isCallActive = false;
+        this.isHangingOut = true; // prevent re-click while backend request is in-flight (T021)
         this.isMuted = false;
     }
 
