@@ -1,6 +1,6 @@
 import { Injectable, OnDestroy, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Observable, Subject, combineLatest, distinctUntilChanged, map, take, takeUntil } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, combineLatest, distinctUntilChanged, filter, map, pairwise, take, takeUntil } from 'rxjs';
 import { LeadManagementService } from '../services/lead-management/lead-management.service';
 import { PageVisibilityService } from '../services/browser/page-visibility.service';
 import { AuthService } from '../services/auth/auth.service';
@@ -30,6 +30,10 @@ export class RollService implements OnDestroy {
     private activeCampaignId: string | null = null;
     private lastLeadId: string | null = null;
     private consecutivePollFailures = 0;
+    private callEndRetryTimer: ReturnType<typeof setTimeout> | null = null;
+    private callEndRetryCount = 0;
+    private readonly CALL_END_RETRY_MAX = 3;
+    private readonly CALL_END_RETRY_INTERVAL_MS = 1200;
     private readonly destroy$ = new Subject<void>();
 
     // ── Public observables ───────────────────────────────────────────────────
@@ -95,6 +99,19 @@ export class RollService implements OnDestroy {
                     this.tabFlash.stop();
                 }
             });
+
+        // Instant update on call end: fire an immediate roll-status poll the moment the
+        // Twilio call disconnects (incoming$ non-null → null edge), so the roll screen
+        // advances within ~1 second instead of waiting for the 9-second fallback timer.
+        // pairwise() detects only the genuine Call → null transition; null → null
+        // republishes from hangup()/destroy() are filtered out.
+        this.twilioService.incoming$
+            .pipe(
+                pairwise(),
+                filter(([prev, curr]) => prev !== null && curr === null),
+                takeUntil(this.destroy$),
+            )
+            .subscribe(() => this.onCallEnded());
     }
 
     // ── Sync state from server (called on page load / campaign switch) ────────
@@ -309,14 +326,52 @@ export class RollService implements OnDestroy {
             });
     }
 
+    // ── Call-end instant update ──────────────────────────────────────────────
+
+    /**
+     * Called the moment the Twilio call disconnects (incoming$ non-null → null).
+     * Fires an immediate poll so the screen updates within ~1 second (US1).
+     * Schedules a bounded fast-retry burst in case the first poll races ahead
+     * of the backend's Twilio status-callback webhook (US2).
+     */
+    private onCallEnded(): void {
+        if (!this.isActive || !this.activeCampaignId) return;
+        this.clearCallEndRetry();
+        this.pollRollStatus(/* immediate */ true);
+        this.scheduleCallEndRetry();
+    }
+
+    private scheduleCallEndRetry(): void {
+        if (this.callEndRetryCount >= this.CALL_END_RETRY_MAX) return;
+        this.callEndRetryTimer = setTimeout(() => {
+            this.callEndRetryTimer = null;
+            if (!this.isActive || !this.activeCampaignId) return;
+            if (this._isPaused$.getValue()) return; // backend caught up — stop retrying
+            this.callEndRetryCount++;
+            this.pollRollStatus(/* immediate */ true);
+            this.scheduleCallEndRetry();
+        }, this.CALL_END_RETRY_INTERVAL_MS);
+    }
+
+    private clearCallEndRetry(): void {
+        if (this.callEndRetryTimer) {
+            clearTimeout(this.callEndRetryTimer);
+            this.callEndRetryTimer = null;
+        }
+        this.callEndRetryCount = 0;
+    }
+
     // ── Private helpers ──────────────────────────────────────────────────────
 
     private resetAll(): void {
+        // Mark inactive first so any call-end retry or spurious incoming$ null-edge
+        // fired by hangup() below sees isActive = false and exits immediately.
+        this._isActive$.next(false);
+        this.clearCallEndRetry();
         this.stopPolling();
         this.tabFlash.stop();
         this.twilioService.hangup();
         this.twilioService.destroy();
-        this._isActive$.next(false);
         this._isPaused$.next(false);
         this._rollStats$.next(null);
         this.activeCampaignId = null;
