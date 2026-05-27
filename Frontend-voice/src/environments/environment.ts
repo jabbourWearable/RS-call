@@ -9,8 +9,5 @@ export const environment = {
     campaignSecondaryFieldsEnabled: false,
     adminWhatsAppNumber: '+972509444706',
     eventsStreamPath: '/events/stream',
-    // Inbound-notifications backstop poll cadence. Lowered from 3 min to 10 min
-    // by feature 021-redis-cache-and-lock now that the live SSE channel from
-    // feature 020-redis-integration is the primary delivery path.
     inboundNotificationsPollIntervalMs: 600_000,
 };

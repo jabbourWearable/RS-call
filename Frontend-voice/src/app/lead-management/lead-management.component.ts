@@ -1,7 +1,7 @@
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
-import { filter, forkJoin, Subject, takeUntil } from 'rxjs';
+import { filter, forkJoin, Subject, Subscription, takeUntil, timer } from 'rxjs';
 import { LeadListComponent } from './lead-list/lead-list.component';
 import { LeadTimelineComponent } from './lead-timeline/lead-timeline.component';
 import { LeadDetailComponent } from './lead-detail/lead-detail.component';
@@ -105,6 +105,12 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     statusGateActive = false;
     rollProceedError = '';
 
+    // ── Forced-status reminder (feature 026-force-status-update) ──────────────
+    // Flickers a reminder banner after 20s of inaction on the paused lead.
+    readonly statusReminderDelayMs = 20_000;
+    showStatusReminder = false;
+    private reminderSub?: Subscription;
+
     private readonly destroy$ = new Subject<void>();
 
     constructor(
@@ -183,15 +189,25 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                 if (!active) {
                     this.statusGateActive = false;
                     this.rollProceedError = '';
+                    this.clearStatusReminder();
                 }
             });
 
         this.rollService.isPaused$
             .pipe(takeUntil(this.destroy$))
             .subscribe(paused => {
+                // Arm the 20s reminder only on the transition INTO paused — the
+                // poller re-emits `true` every couple of seconds while paused,
+                // and re-arming on each tick would prevent the timer from ever
+                // firing. The gate goes false between leads, so this re-arms
+                // per lead (FR-007).
+                const enteringPause = paused && !this.statusGateActive;
                 this.statusGateActive = paused;
-                if (!paused) {
+                if (enteringPause) {
+                    this.armStatusReminder();
+                } else if (!paused) {
                     this.rollProceedError = '';
+                    this.clearStatusReminder();
                 }
             });
 
@@ -536,6 +552,9 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     onProceedRoll(): void {
         if (!this.selectedCampaignId) return;
         this.rollProceedError = '';
+        // The agent recorded a status — clear the reminder immediately rather
+        // than waiting for the next poll to flip the gate off (FR-006).
+        this.clearStatusReminder();
         this.lmService.proceedRoll(this.selectedCampaignId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
@@ -545,17 +564,21 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
             });
     }
 
-    onKeepAndContinue(): void {
-        if (!this.statusGateActive) return;
-        this.onProceedRoll();
+    /** Arm the per-lead 20s reminder, cancelling any prior timer (FR-005, FR-007). */
+    private armStatusReminder(): void {
+        this.clearStatusReminder();
+        this.reminderSub = timer(this.statusReminderDelayMs)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => (this.showStatusReminder = true));
     }
 
-    @HostListener('document:keydown.enter')
-    onEnterKey(): void {
-        if (this.statusGateActive) {
-            this.onKeepAndContinue();
-        }
+    /** Hide the reminder and cancel any pending timer (FR-006). */
+    private clearStatusReminder(): void {
+        this.showStatusReminder = false;
+        this.reminderSub?.unsubscribe();
+        this.reminderSub = undefined;
     }
+
 
     // ── Call initiated ───────────────────────────────────────────────────────
 
