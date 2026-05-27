@@ -438,6 +438,7 @@
     "ROLL_ERROR_START_FAILED": "Failed to start the auto dialer. Please try again",
     "ROLL_ERROR_TWILIO_INIT": "Failed to connect to calling service. Please check your connection and try again",
     "ROLL_ERROR_CONNECTION_LOST": "Lost connection to auto dialer status. The roll has been stopped",
+    "TAB_ALERT_INCOMING": "📞 Incoming call",
     "STATUS_GATE_REQUIRED": "Update status before continuing to next call",
     "BRIEFING": {
       "TITLE": "Lead briefing",

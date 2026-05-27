@@ -1,9 +1,10 @@
 import { Injectable, OnDestroy, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, Observable, Subject, combineLatest, map, take, takeUntil } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, combineLatest, distinctUntilChanged, map, take, takeUntil } from 'rxjs';
 import { LeadManagementService } from '../services/lead-management/lead-management.service';
 import { PageVisibilityService } from '../services/browser/page-visibility.service';
 import { AuthService } from '../services/auth/auth.service';
+import { TabFlashService } from '../services/browser/tab-flash.service';
 import { TwilioVoiceService } from './twilio-voice.service';
 import { RollStats } from './lead-management.models';
 
@@ -28,6 +29,7 @@ export class RollService implements OnDestroy {
     private pollTimer: ReturnType<typeof setInterval> | null = null;
     private activeCampaignId: string | null = null;
     private lastLeadId: string | null = null;
+    private consecutivePollFailures = 0;
     private readonly destroy$ = new Subject<void>();
 
     // ── Public observables ───────────────────────────────────────────────────
@@ -69,6 +71,7 @@ export class RollService implements OnDestroy {
         private lmService: LeadManagementService,
         private twilioService: TwilioVoiceService,
         private pageVisibility: PageVisibilityService,
+        private tabFlash: TabFlashService,
         private auth: AuthService,
     ) {
         // When auth dies (refresh 401) wipe local roll state and stop the timer
@@ -76,6 +79,22 @@ export class RollService implements OnDestroy {
         this.auth.signedOut$
             .pipe(takeUntil(this.destroy$))
             .subscribe(() => this.resetAll());
+
+        // Flash the tab title/favicon when a call connects while the tab is hidden.
+        // Stops automatically when the tab becomes visible again or the call ends.
+        combineLatest([this.twilioService.incoming$, this.pageVisibility.visible$])
+            .pipe(
+                map(([call, visible]) => call !== null && !visible),
+                distinctUntilChanged(),
+                takeUntil(this.destroy$),
+            )
+            .subscribe(shouldFlash => {
+                if (shouldFlash) {
+                    this.tabFlash.start();
+                } else {
+                    this.tabFlash.stop();
+                }
+            });
     }
 
     // ── Sync state from server (called on page load / campaign switch) ────────
@@ -264,6 +283,7 @@ export class RollService implements OnDestroy {
                             : null,
                     };
 
+                    this.consecutivePollFailures = 0;
                     this._rollStats$.next(stats);
                     this._isPaused$.next(res.roll_paused);
 
@@ -274,7 +294,11 @@ export class RollService implements OnDestroy {
                     }
                 },
                 error: () => {
-                    // On error stop polling to avoid hammering server
+                    // Require two consecutive failures before tearing down — a single transient
+                    // error (e.g. momentary network blip on tab return) must not stop the roll.
+                    this.consecutivePollFailures++;
+                    if (this.consecutivePollFailures < 2) return;
+
                     this._error$.next('LEAD_MANAGEMENT.ROLL_ERROR_CONNECTION_LOST');
                     // Stop backend roll so it doesn't stay stuck as "active"
                     if (this.activeCampaignId) {
@@ -289,6 +313,7 @@ export class RollService implements OnDestroy {
 
     private resetAll(): void {
         this.stopPolling();
+        this.tabFlash.stop();
         this.twilioService.hangup();
         this.twilioService.destroy();
         this._isActive$.next(false);
@@ -296,6 +321,7 @@ export class RollService implements OnDestroy {
         this._rollStats$.next(null);
         this.activeCampaignId = null;
         this.lastLeadId = null;
+        this.consecutivePollFailures = 0;
     }
 
     // ── Angular lifecycle ────────────────────────────────────────────────────
