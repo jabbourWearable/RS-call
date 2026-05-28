@@ -54,6 +54,7 @@ def _make_db():
     def _execute_result(*args, **kwargs):
         result = MagicMock()
         result.scalar.return_value = 0
+        result.one.return_value = (0, 0, 0)
         scalars = MagicMock()
         scalars.first.return_value = None
         scalars.all.return_value = []

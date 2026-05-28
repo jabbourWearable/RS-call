@@ -189,34 +189,21 @@ class RollService:
         await RollService._get_campaign(db, campaign_id, current_user)
         settings_obj = await RollService._get_settings(db, campaign_id)
 
-        roll_calls_result = await db.execute(
-            select(func.count(Call.call_id)).where(
+        counts_result = await db.execute(
+            select(
+                func.count(Call.call_id),
+                func.count(Call.call_id).filter(Call.status == "completed"),
+                func.count(Call.call_id).filter(Call.status == "no_answer"),
+            ).where(
                 Call.campaign_id == campaign_id,
                 Call.org_id == current_user.org_id,
                 Call.is_roll == True,
             )
         )
-        calls_made = roll_calls_result.scalar() or 0
-
-        answered_result = await db.execute(
-            select(func.count(Call.call_id)).where(
-                Call.campaign_id == campaign_id,
-                Call.org_id == current_user.org_id,
-                Call.is_roll == True,
-                Call.status == "completed",
-            )
-        )
-        calls_answered = answered_result.scalar() or 0
-
-        no_answer_result = await db.execute(
-            select(func.count(Call.call_id)).where(
-                Call.campaign_id == campaign_id,
-                Call.org_id == current_user.org_id,
-                Call.is_roll == True,
-                Call.status == "no_answer",
-            )
-        )
-        calls_no_answer = no_answer_result.scalar() or 0
+        calls_made, calls_answered, calls_no_answer = counts_result.one()
+        calls_made = calls_made or 0
+        calls_answered = calls_answered or 0
+        calls_no_answer = calls_no_answer or 0
 
         # ── Forced status: a paused roll stays paused indefinitely ───────────
         # (feature 026-force-status-update, FR-002a). There is intentionally no
