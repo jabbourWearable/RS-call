@@ -53,6 +53,9 @@ const LS_LAST_LEAD_KEY     = 'lm_last_lead_id';
 })
 export class LeadManagementComponent implements OnInit, OnDestroy {
 
+    private static readonly INIT_CACHE_KEY = 'lm:initial-data';
+    private static readonly INIT_CACHE_TTL_MS = 5 * 60 * 1000;
+
     // ── Data ─────────────────────────────────────────────────────────────────
     campaigns: CampaignOption[] = [];
     allLeads: LeadManagementItem[] = [];
@@ -261,7 +264,47 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     // ── Bootstrap ────────────────────────────────────────────────────────────
 
     private loadInitialData(): void {
-        // Load campaigns list + org users in parallel
+        const cached = this.dataCache.peek<{ campaigns: CampaignOption[]; representatives: Representative[] }>(
+            LeadManagementComponent.INIT_CACHE_KEY,
+            LeadManagementComponent.INIT_CACHE_TTL_MS,
+        );
+
+        if (cached) {
+            this.applyInitialData(cached.value.campaigns, cached.value.representatives);
+            if (!cached.fresh) { this.revalidateInitialData(); }
+            return;
+        }
+
+        this.fetchInitialData();
+    }
+
+    private applyInitialData(campaigns: CampaignOption[], representatives: Representative[]): void {
+        this.campaigns = campaigns;
+        this.representatives = representatives;
+
+        if (campaigns.length > 0) {
+            // Restore the last campaign the user was viewing if it still
+            // exists and is still active; otherwise fall back to the
+            // first campaign and drop the stale entry.
+            const persistedCampaignId = this.loadPersistedCampaign();
+            const stillExists = persistedCampaignId
+                && campaigns.some(c => c.campaign_id === persistedCampaignId);
+            if (stillExists) {
+                this.selectedCampaignId = persistedCampaignId;
+            } else {
+                if (persistedCampaignId) {
+                    this.clearPersistedCampaign();
+                    this.clearPersistedLead();
+                }
+                this.selectedCampaignId = campaigns[0].campaign_id;
+            }
+            this.loadLeads(this.selectedCampaignId);
+            this.loadPerformance(this.selectedCampaignId);
+            this.rollService.syncState(this.selectedCampaignId);
+        }
+    }
+
+    private fetchInitialData(): void {
         forkJoin({
             campaigns: this.campaignService.list(),
             users: this.lmService.getOrgUsers(),
@@ -269,40 +312,53 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         .pipe(takeUntil(this.destroy$))
         .subscribe({
             next: ({ campaigns, users }) => {
-                this.campaigns = campaigns
+                const campaignOptions = campaigns
                     .filter(c => c.status === 'active')
                     .map(c => ({
                         campaign_id: c.campaign_id,
                         name: c.name,
                         max_calls_to_unanswered_lead: c.settings?.max_calls_to_unanswered_lead ?? 3,
                     }));
-                this.representatives = this.mapUsersToRepresentatives(users);
-
-                if (this.campaigns.length > 0) {
-                    // Restore the last campaign the user was viewing if it still
-                    // exists and is still active; otherwise fall back to the
-                    // first campaign and drop the stale entry.
-                    const persistedCampaignId = this.loadPersistedCampaign();
-                    const stillExists = persistedCampaignId
-                        && this.campaigns.some(c => c.campaign_id === persistedCampaignId);
-                    if (stillExists) {
-                        this.selectedCampaignId = persistedCampaignId;
-                    } else {
-                        if (persistedCampaignId) {
-                            this.clearPersistedCampaign();
-                            // Also clear lead — it belonged to a campaign that's gone.
-                            this.clearPersistedLead();
-                        }
-                        this.selectedCampaignId = this.campaigns[0].campaign_id;
-                    }
-                    this.loadLeads(this.selectedCampaignId);
-                    this.loadPerformance(this.selectedCampaignId);
-                    this.rollService.syncState(this.selectedCampaignId);
-                }
+                const representatives = this.mapUsersToRepresentatives(users);
+                this.dataCache.set(
+                    LeadManagementComponent.INIT_CACHE_KEY,
+                    { campaigns: campaignOptions, representatives },
+                    LeadManagementComponent.INIT_CACHE_TTL_MS,
+                );
+                this.applyInitialData(campaignOptions, representatives);
             },
             error: () => {
                 this.leadsError = 'Failed to load campaigns.';
             },
+        });
+    }
+
+    private revalidateInitialData(): void {
+        forkJoin({
+            campaigns: this.campaignService.list(),
+            users: this.lmService.getOrgUsers(),
+        })
+        .pipe(takeUntil(this.destroy$))
+        .subscribe({
+            next: ({ campaigns, users }) => {
+                const campaignOptions = campaigns
+                    .filter(c => c.status === 'active')
+                    .map(c => ({
+                        campaign_id: c.campaign_id,
+                        name: c.name,
+                        max_calls_to_unanswered_lead: c.settings?.max_calls_to_unanswered_lead ?? 3,
+                    }));
+                const representatives = this.mapUsersToRepresentatives(users);
+                this.dataCache.set(
+                    LeadManagementComponent.INIT_CACHE_KEY,
+                    { campaigns: campaignOptions, representatives },
+                    LeadManagementComponent.INIT_CACHE_TTL_MS,
+                );
+                // Update silently — don't re-trigger lead/performance loads
+                this.campaigns = campaignOptions;
+                this.representatives = representatives;
+            },
+            error: () => { /* keep stale — silent */ },
         });
     }
 
@@ -511,6 +567,7 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (res) => {
+                    this.dataCache.delete('dashboard:overview');
                     // Update the lead in memory
                     if (this.selectedLead) {
                         this.selectedLead = {

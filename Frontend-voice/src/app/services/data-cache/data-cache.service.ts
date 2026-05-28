@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 
 interface CacheEntry<T> {
     value: T;
+    storedAt: number;
     expiresAt: number;
 }
 
@@ -21,9 +22,21 @@ export class DataCacheService {
         return entry.value;
     }
 
+    /**
+     * Return the cached value and whether it is still within freshMs of being stored,
+     * WITHOUT deleting the entry. Returns null only when the key is absent.
+     * Used for stale-while-revalidate: a fresh:false result means render stale + refresh.
+     */
+    peek<T>(key: string, freshMs: number): { value: T; fresh: boolean } | null {
+        const entry = this.store.get(key) as CacheEntry<T> | undefined;
+        if (!entry) { return null; }
+        return { value: entry.value, fresh: Date.now() - entry.storedAt < freshMs };
+    }
+
     /** Write a value to the cache with a TTL expressed in milliseconds. */
     set<T>(key: string, value: T, maxAgeMs: number): void {
-        this.store.set(key, { value, expiresAt: Date.now() + maxAgeMs });
+        const now = Date.now();
+        this.store.set(key, { value, storedAt: now, expiresAt: now + maxAgeMs });
     }
 
     /** Remove a single entry (e.g. after a mutation that should force a fresh fetch). */

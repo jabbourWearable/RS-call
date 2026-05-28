@@ -382,6 +382,7 @@ export class CContactsComponent implements OnInit {
         } else {
             this.contactService.createContact(payload).subscribe({
                 next: () => {
+                    this.dataCache.delete('dashboard:overview');
                     this.successMessage = this.translate.instant('CONTACTS.SUCCESS_CREATED');
                     this.formSubmitting = false;
                     this.showFormDialog = false;
@@ -410,6 +411,7 @@ export class CContactsComponent implements OnInit {
         this.deleteSubmitting = true;
         this.contactService.deleteContact(this.deletingContactId).subscribe({
             next: () => {
+                this.dataCache.delete('dashboard:overview');
                 this.successMessage = this.translate.instant('CONTACTS.SUCCESS_DELETED');
                 this.showDeleteConfirm = false;
                 this.deletingContactId = null;

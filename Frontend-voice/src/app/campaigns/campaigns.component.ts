@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
 import { CampaignService } from '../services/campaigns/campaign.service';
+import { DataCacheService } from '../services/data-cache/data-cache.service';
 import {
     CampaignOverview,
     CampaignStatus,
@@ -62,6 +63,9 @@ interface CampaignFormData {
     styleUrl: './campaigns.component.scss'
 })
 export class CampaignsComponent implements OnInit {
+
+    private static readonly CAMPAIGNS_CACHE_KEY = 'campaigns:list';
+    private static readonly CAMPAIGNS_CACHE_TTL_MS = 5 * 60 * 1000;
 
     // ─── Page state ──────────────────────────────────────────────────────────────
 
@@ -152,7 +156,7 @@ export class CampaignsComponent implements OnInit {
                 this.briefingPromptValue       = trimmed;
                 this.briefingPromptLocked      = true;
                 this.briefingPromptSaving      = false;
-                this.loadCampaigns();
+                this.loadCampaigns(true);
             },
             error: (err) => {
                 this.briefingPromptErrorKey = '';
@@ -172,7 +176,7 @@ export class CampaignsComponent implements OnInit {
                 this.briefingPromptValue       = this.defaultBriefingPrompt;
                 this.briefingPromptLocked      = true;
                 this.briefingPromptSaving      = false;
-                this.loadCampaigns();
+                this.loadCampaigns(true);
             },
             error: (err) => {
                 this.errorMessage         = this.extractError(err);
@@ -196,7 +200,7 @@ export class CampaignsComponent implements OnInit {
                 this.promptValue       = trimmed;
                 this.promptLocked      = true;
                 this.promptSaving      = false;
-                this.loadCampaigns();
+                this.loadCampaigns(true);
             },
             error: (err) => {
                 this.promptErrorKey = '';
@@ -216,7 +220,7 @@ export class CampaignsComponent implements OnInit {
                 this.promptValue       = this.defaultSummaryPrompt;
                 this.promptLocked      = true;
                 this.promptSaving      = false;
-                this.loadCampaigns();
+                this.loadCampaigns(true);
             },
             error: (err) => {
                 this.errorMessage = this.extractError(err);
@@ -240,7 +244,8 @@ export class CampaignsComponent implements OnInit {
         private campaignService: CampaignService,
         private phoneNumberService: OrgPhoneNumberService,
         private translate: TranslateService,
-        private router: Router
+        private router: Router,
+        private dataCache: DataCacheService
     ) {}
 
     ngOnInit(): void {
@@ -256,11 +261,29 @@ export class CampaignsComponent implements OnInit {
 
     // ─── Load ─────────────────────────────────────────────────────────────────────
 
-    loadCampaigns(): void {
+    loadCampaigns(force = false): void {
+        if (!force) {
+            const cached = this.dataCache.peek<CampaignOverview[]>(
+                CampaignsComponent.CAMPAIGNS_CACHE_KEY,
+                CampaignsComponent.CAMPAIGNS_CACHE_TTL_MS,
+            );
+            if (cached) {
+                this.campaigns = cached.value;
+                this.errorMessage = '';
+                if (!cached.fresh) { this.refreshCampaigns(); }
+                return;
+            }
+        }
+
         this.isLoading = true;
         this.errorMessage = '';
         this.campaignService.allOverviews().subscribe({
             next: (campaigns) => {
+                this.dataCache.set(
+                    CampaignsComponent.CAMPAIGNS_CACHE_KEY,
+                    campaigns,
+                    CampaignsComponent.CAMPAIGNS_CACHE_TTL_MS,
+                );
                 this.campaigns = campaigns;
                 this.isLoading = false;
             },
@@ -268,6 +291,20 @@ export class CampaignsComponent implements OnInit {
                 this.errorMessage = this.extractError(err);
                 this.isLoading = false;
             }
+        });
+    }
+
+    private refreshCampaigns(): void {
+        this.campaignService.allOverviews().subscribe({
+            next: (campaigns) => {
+                this.dataCache.set(
+                    CampaignsComponent.CAMPAIGNS_CACHE_KEY,
+                    campaigns,
+                    CampaignsComponent.CAMPAIGNS_CACHE_TTL_MS,
+                );
+                this.campaigns = campaigns;
+            },
+            error: () => { /* keep stale — silent */ },
         });
     }
 
@@ -393,10 +430,11 @@ export class CampaignsComponent implements OnInit {
                 next: (updated) => {
                     this.campaignService.updateSettings(this.editingId!, settingsPayload).subscribe({
                         next: () => {
+                            this.dataCache.delete('dashboard:overview');
                             this.successMessage = this.translate.instant('CAMPAIGNS.SUCCESS_UPDATED');
                             this.formSubmitting  = false;
                             this.showFormDialog  = false;
-                            this.loadCampaigns();
+                            this.loadCampaigns(true);
                         },
                         error: (err) => {
                             this.errorMessage   = this.extractError(err);
@@ -418,17 +456,19 @@ export class CampaignsComponent implements OnInit {
                 next: (created) => {
                     this.campaignService.updateSettings(created.campaign_id, settingsPayload).subscribe({
                         next: () => {
+                            this.dataCache.delete('dashboard:overview');
                             this.successMessage = this.translate.instant('CAMPAIGNS.SUCCESS_CREATED');
                             this.formSubmitting  = false;
                             this.showFormDialog  = false;
-                            this.loadCampaigns();
+                            this.loadCampaigns(true);
                         },
                         error: (err) => {
                             // Campaign created but settings failed — still reload
+                            this.dataCache.delete('dashboard:overview');
                             this.errorMessage   = this.extractError(err);
                             this.formSubmitting = false;
                             this.showFormDialog = false;
-                            this.loadCampaigns();
+                            this.loadCampaigns(true);
                         }
                     });
                 },
@@ -459,6 +499,7 @@ export class CampaignsComponent implements OnInit {
         this.deleteSubmitting = true;
         this.campaignService.delete(this.deletingId).subscribe({
             next: () => {
+                this.dataCache.delete('dashboard:overview');
                 this.campaigns       = this.campaigns.filter(c => c.campaign_id !== this.deletingId);
                 this.successMessage  = this.translate.instant('CAMPAIGNS.SUCCESS_DELETED');
                 this.showDeleteConfirm = false;
