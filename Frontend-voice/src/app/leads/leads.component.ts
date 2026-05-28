@@ -537,6 +537,7 @@ export class CLeadsComponent implements OnInit {
                     this.formSubmitting = false;
                     this.showFormDialog = false;
                     this.currentPage = 1; // newest-first → land on page 1
+                    this.dataCache.delete('dashboard:overview');
                     this.refresh();
                 },
                 error: (err) => { this.errorMessage = this.extractError(err); this.formSubmitting = false; },
@@ -563,6 +564,7 @@ export class CLeadsComponent implements OnInit {
         this.deleteSubmitting = true;
         this.leadService.deleteLead(this.deletingLeadCampaignId, this.deletingLeadId).subscribe({
             next: () => {
+                this.dataCache.delete('dashboard:overview');
                 this.successMessage = this.translate.instant('LEADS.SUCCESS_DELETED');
                 this.showDeleteConfirm = false;
                 this.deletingLeadId = null;
