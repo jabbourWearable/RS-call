@@ -19,30 +19,61 @@
                         {{ 'CONTACT.TITLE' | translate }}
                     </h2>
                 </div>
-                <form (ngSubmit)="send()">
-                    <div class="mb-[20px] md:mb-[25px]">
-                        <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.NAME_LABEL' | translate }}</label>
-                        <input type="text" [(ngModel)]="name" name="name" class="h-[50px] md:h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] px-[15px] md:px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.NAME_PLACEHOLDER' | translate">
+
+                @if (state === 'success') {
+                    <div class="flex flex-col items-center text-center py-[40px] px-[20px]">
+                        <div class="w-[64px] h-[64px] rounded-full bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mb-[16px]">
+                            <i class="material-symbols-outlined text-purple-600 !text-[36px]">check_circle</i>
+                        </div>
+                        <h3 class="text-black dark:text-white text-[20px] font-bold mb-[8px]">
+                            {{ 'SIGNUP.SUCCESS_TITLE' | translate }}
+                        </h3>
+                        <p class="text-gray-500 dark:text-gray-400 text-[14px]">
+                            {{ 'SIGNUP.SUCCESS_DESC' | translate }}
+                        </p>
                     </div>
-                    <div class="mb-[20px] md:mb-[25px]">
-                        <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.EMAIL_LABEL' | translate }}</label>
-                        <input type="email" [(ngModel)]="email" name="email" class="h-[50px] md:h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] px-[15px] md:px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.EMAIL_PLACEHOLDER' | translate">
-                    </div>
-                    <div class="mb-[20px] md:mb-[25px]">
-                        <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.PHONE_LABEL' | translate }}</label>
-                        <input type="text" [(ngModel)]="phone" name="phone" class="h-[50px] md:h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] px-[15px] md:px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.PHONE_PLACEHOLDER' | translate">
-                    </div>
-                    <div class="mb-[20px] md:mb-[25px]">
-                        <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.MESSAGE_LABEL' | translate }}</label>
-                        <textarea [(ngModel)]="message" name="message" class="h-[140px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] p-[15px] md:p-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.MESSAGE_PLACEHOLDER' | translate"></textarea>
-                    </div>
-                    <button type="submit" class="block w-full lg:text-[15px] xl:text-md py-[12px] px-[17px] bg-primary-600 text-white rounded-md transition-all font-medium hover:bg-primary-500">
-                        <span class="inline-block relative ltr:pl-[25px] rtl:pr-[25px] ltr:md:pl-[29px] rtl:md:pr-[29px]">
-                            <i class="material-symbols-outlined absolute ltr:left-0 rtl:right-0 top-1/2 -translate-y-1/2 !text-[20px] md:!text-xl">autorenew</i>
-                            {{ 'CONTACT.SEND' | translate }}
-                        </span>
-                    </button>
-                </form>
+                } @else {
+                    <form (ngSubmit)="send()">
+                        <div class="mb-[20px] md:mb-[25px]">
+                            <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.NAME_LABEL' | translate }}</label>
+                            <input type="text" [(ngModel)]="name" name="name" required class="h-[50px] md:h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] px-[15px] md:px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.NAME_PLACEHOLDER' | translate">
+                        </div>
+                        <div class="mb-[20px] md:mb-[25px]">
+                            <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.EMAIL_LABEL' | translate }}</label>
+                            <input type="email" [(ngModel)]="email" name="email" required class="h-[50px] md:h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] px-[15px] md:px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.EMAIL_PLACEHOLDER' | translate">
+                        </div>
+                        <div class="mb-[20px] md:mb-[25px]">
+                            <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.PHONE_LABEL' | translate }}</label>
+                            <input type="text" [(ngModel)]="phone" name="phone" required class="h-[50px] md:h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] px-[15px] md:px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.PHONE_PLACEHOLDER' | translate">
+                        </div>
+                        <div class="mb-[20px] md:mb-[25px]">
+                            <label class="mb-[10px] text-black dark:text-white font-medium block">{{ 'CONTACT.MESSAGE_LABEL' | translate }}</label>
+                            <textarea [(ngModel)]="message" name="message" class="h-[140px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0a0e19] p-[15px] md:p-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500" [placeholder]="'CONTACT.MESSAGE_PLACEHOLDER' | translate"></textarea>
+                        </div>
+
+                        @if (state === 'error') {
+                            <p class="text-red-500 text-[13px] mb-[12px]">
+                                {{ 'SIGNUP.ERROR' | translate }}
+                            </p>
+                        }
+
+                        <button
+                            type="submit"
+                            [disabled]="state === 'loading' || !name.trim() || !email.trim() || !phone.trim()"
+                            class="block w-full lg:text-[15px] xl:text-md py-[12px] px-[17px] bg-primary-600 text-white rounded-md transition-all font-medium hover:bg-primary-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                            <span class="inline-block relative ltr:pl-[25px] rtl:pr-[25px] ltr:md:pl-[29px] rtl:md:pr-[29px]">
+                                @if (state === 'loading') {
+                                    <i class="material-symbols-outlined animate-spin absolute ltr:left-0 rtl:right-0 top-1/2 -translate-y-1/2 !text-[20px] md:!text-xl">autorenew</i>
+                                    {{ 'SIGNUP.SENDING' | translate }}
+                                } @else {
+                                    <i class="material-symbols-outlined absolute ltr:left-0 rtl:right-0 top-1/2 -translate-y-1/2 !text-[20px] md:!text-xl">autorenew</i>
+                                    {{ 'CONTACT.SEND' | translate }}
+                                }
+                            </span>
+                        </button>
+                    </form>
+                }
             </div>
         </div>
     </div>

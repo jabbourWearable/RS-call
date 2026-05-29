@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { environment } from '../../../../environments/environment';
+import { SignupModalService } from '../../../services/signup-modal.service';
 
 @Component({
     selector: 'app-fp-cta',
@@ -9,5 +9,9 @@ import { environment } from '../../../../environments/environment';
     styleUrl: './fp-cta.component.scss'
 })
 export class FpCtaComponent {
-    readonly registerUrl = `${environment.appUrl}/authentication/sign-up`;
+    constructor(private signupModalService: SignupModalService) {}
+
+    openSignup(): void {
+        this.signupModalService.open();
+    }
 }

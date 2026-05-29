@@ -7,12 +7,12 @@
             <p class="mx-auto !leading-[1.6] md:max-w-[650px] lg:max-w-[680px] xl:max-w-[740px] md:text-[15px] lg:text-md xl:text-lg xl:tracking-[.2px]">
                 {{ 'CTA.DESC' | translate }}
             </p>
-            <a [href]="registerUrl" class="inline-block lg:text-[15px] xl:text-md mt-[5px] md:mt-[10px] lg:mt-[20px] xl:mt-[30px] py-[12px] px-[17px] bg-purple-600 text-white rounded-md transition-all font-medium hover:bg-purple-500">
+            <button type="button" (click)="openSignup()" class="inline-block lg:text-[15px] xl:text-md mt-[5px] md:mt-[10px] lg:mt-[20px] xl:mt-[30px] py-[12px] px-[17px] bg-purple-600 text-white rounded-md transition-all font-medium hover:bg-purple-500 cursor-pointer">
                 <span class="inline-block relative ltr:pl-[25px] rtl:pr-[25px] ltr:md:pl-[29px] rtl:md:pr-[29px]">
                     <i class="material-symbols-outlined absolute ltr:left-0 rtl:right-0 top-1/2 -translate-y-1/2 !text-[20px] md:!text-xl">person</i>
                     {{ 'CTA.BTN' | translate }}
                 </span>
-            </a>
+            </button>
         </div>
         <div class="absolute ltr:left-[10px] rtl:right-[10px] -top-[200px] -z-[1] blur-[150px]">
             <img src="images/front-pages/shape1.png" alt="shape1">

@@ -64,9 +64,14 @@
     "Q2": { "Q": "How does the auto-dialer work?", "A": "Kolligent dials leads automatically and connects your rep only when a live person answers. Busy signals, voicemails, and unanswered calls are skipped, maximizing talk time." },
     "Q3": { "Q": "What are AI call summaries?", "A": "After each call, Kolligent's AI generates a structured summary with key points, action items, and sentiment analysis — saving your reps hours of manual note-taking." },
     "Q4": { "Q": "Do I need special hardware or a dedicated IP?", "A": "No. Kolligent runs entirely in the cloud. Your agents can work from anywhere using a browser — no physical phone, no dedicated IP, no IT setup required." },
-    "Q5": { "Q": "Can I monitor calls in real time?", "A": "Yes. Managers can listen live, use whisper coaching (only the rep hears you), or barge in when needed — all from the Kolligent dashboard." },
-    "Q6": { "Q": "Does Kolligent integrate with my CRM?", "A": "Kolligent supports open integration via Make and Zapier, so it connects to virtually any CRM or business tool. Native WhatsApp integration is also included." },
-    "Q7": { "Q": "How quickly can my team get started?", "A": "Most teams are up and running within a single business day. Our onboarding team will guide you through setup, campaign creation, and agent training." }
+    "Q5": { "Q": "How quickly can my team get started?", "A": "Most teams are up and running within a single business day. Our onboarding team will guide you through setup, campaign creation, and agent training." },
+    "Q6": { "Q": "Is there a free tier?", "A": "Yes. Kolligent offers a free tier so you can try the platform before committing." },
+    "Q7": { "Q": "Is there a minimum commitment? Can I cancel anytime?", "A": "No minimum commitment. You can cancel your subscription at any time, with no penalties." },
+    "Q8": { "Q": "Can I import my existing leads?", "A": "Yes. You can easily import leads from an Excel file directly into the system." },
+    "Q9": { "Q": "Does Kolligent integrate with my CRM?", "A": "We're working on native integrations with leading CRMs — coming soon." },
+    "Q10": { "Q": "What language does the AI work in?", "A": "Kolligent's AI works in any language you choose — Hebrew, Arabic, English, and more. Summaries are generated in the language of the call." },
+    "Q11": { "Q": "Can I customize what the AI focuses on?", "A": "Yes. You can configure exactly what the AI focuses on, what to include in summaries, and how to phrase its responses — fully tailored to your team's needs." },
+    "Q12": { "Q": "How do I get support?", "A": "You can reach us by phone or WhatsApp — we're always happy to help and love working closely with our customers." }
   },
   "CONTACT": {
     "BADGE": "Contact Us",
@@ -110,5 +115,31 @@
     "TEAM": "Our Team",
     "FAQ": "Frequently Asked Questions",
     "CONTACT": "Contact Us"
+  },
+  "SIGNUP": {
+    "BADGE": "Start Now",
+    "TITLE": "Ready to improve your sales by hundreds of percent?",
+    "SUBTITLE": "More calls, smarter leads, zero wasted time.",
+    "FREE_TRIAL": "Get free access and a free trial:",
+    "NO_COMMITMENT": "<< No commitment  <>  No payment >>",
+    "NAME_PLACEHOLDER": "Full name",
+    "PHONE_PLACEHOLDER": "Phone number",
+    "AGENTS_PLACEHOLDER": "Number of agents",
+
+    "BUSINESS_TYPE_PLACEHOLDER": "Business type (optional)",
+    "BT_REALESTATE": "Real Estate",
+    "BT_INSURANCE": "Insurance",
+    "BT_FINANCE": "Finance",
+    "BT_TELECOM": "Telecom",
+    "BT_RETAIL": "Retail",
+    "BT_MARKETING": "Marketing",
+    "BT_OTHER": "Other",
+    "COMMENTS_PLACEHOLDER": "Comments or requirements from the system (optional)",
+    "SUBMIT": "I Want to Try",
+    "SENDING": "Sending...",
+    "SUCCESS_TITLE": "We received your request!",
+    "SUCCESS_DESC": "We'll be in touch shortly.",
+    "ERROR": "Something went wrong. Please try again.",
+    "CLOSE": "Close"
   }
 }

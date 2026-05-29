@@ -3,6 +3,7 @@ import { Component, HostListener } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LangSwitcherComponent } from '../lang-switcher/lang-switcher.component';
+import { SignupModalService } from '../../../services/signup-modal.service';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -13,7 +14,12 @@ import { environment } from '../../../../environments/environment';
 })
 export class FpNavbarComponent {
     readonly loginUrl = `${environment.appUrl}/authentication`;
-    readonly registerUrl = `${environment.appUrl}/authentication/sign-up`;
+
+    constructor(private signupModalService: SignupModalService) {}
+
+    openSignup(): void {
+        this.signupModalService.open();
+    }
 
     classApplied = false;
     toggleClass() {

@@ -1,6 +1,10 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@ngx-translate/core';
+import emailjs from '@emailjs/browser';
+import { environment } from '../../../../environments/environment';
+
+type FormState = 'idle' | 'loading' | 'success' | 'error';
 
 @Component({
     selector: 'app-fp-contact',
@@ -13,10 +17,35 @@ export class FpContactComponent {
     email = '';
     phone = '';
     message = '';
+    state: FormState = 'idle';
 
-    send(): void {
-        const text = `New contact from landing page:\nName: ${this.name}\nEmail: ${this.email}\nPhone: ${this.phone}\nMessage: ${this.message}`;
-        const url = `https://wa.me/972509444706?text=${encodeURIComponent(text)}`;
-        window.open(url, '_blank');
+    async send(): Promise<void> {
+        if (!this.name.trim() || !this.email.trim() || !this.phone.trim()) return;
+
+        this.state = 'loading';
+        try {
+            await emailjs.send(
+                environment.emailjsServiceId,
+                environment.emailjsContactTemplateId,
+                {
+                    from_name: this.name.trim(),
+                    from_email: this.email.trim(),
+                    phone: this.phone.trim(),
+                    message: this.message.trim() || '—',
+                },
+                environment.emailjsPublicKey
+            );
+            this.state = 'success';
+            this.name = '';
+            this.email = '';
+            this.phone = '';
+            this.message = '';
+        } catch {
+            this.state = 'error';
+        }
+    }
+
+    retry(): void {
+        this.state = 'idle';
     }
 }

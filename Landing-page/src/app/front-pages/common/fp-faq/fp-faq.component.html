@@ -15,7 +15,7 @@
             </h2>
         </div>
         <div class="toc-accordion mx-auto md:max-w-[738px]">
-            @for (i of [0,1,2,3,4,5,6]; track i) {
+            @for (i of [0,1,2,3,4,5,6,7,8,9,10,11]; track i) {
                 <div class="toc-accordion-item bg-white dark:bg-[#0c1427] rounded-md text-black dark:text-white mb-[15px] last:mb-0">
                     <button class="toc-accordion-button text-base md:text-[15px] lg:text-md py-[13px] px-[20px] md:px-[25px] block w-full ltr:text-left rtl:text-right font-medium relative" type="button" (click)="toggleSection(i)" [ngClass]="{ 'open': isSectionOpen(i) }">
                         {{ ('FAQ.Q' + (i + 1) + '.Q') | translate }}

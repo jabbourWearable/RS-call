@@ -3,7 +3,6 @@ import { NotFoundComponent } from './not-found/not-found.component';
 import { ComingSoonComponent } from './coming-soon/coming-soon.component';
 import { AuthenticationComponent } from './authentication/authentication.component';
 import { SignInComponent } from './authentication/sign-in/sign-in.component';
-import { RegisterWhatsappComponent } from './authentication/register-whatsapp/register-whatsapp.component';
 import { RecoverWhatsappComponent } from './authentication/recover-whatsapp/recover-whatsapp.component';
 import { ConfirmEmailComponent } from './authentication/confirm-email/confirm-email.component';
 import { LockScreenComponent } from './authentication/lock-screen/lock-screen.component';
@@ -75,7 +74,7 @@ export const routes: Routes = [
         children: [
             {path: '', component: SignInComponent},
             {path: 'sign-in', component: SignInComponent},
-            {path: 'sign-up', component: RegisterWhatsappComponent},
+            {path: 'sign-up', redirectTo: 'sign-in', pathMatch: 'full'},
             {path: 'forgot-password', component: RecoverWhatsappComponent},
             {path: 'reset-password', component: RecoverWhatsappComponent},
             {path: 'confirm-email', component: ConfirmEmailComponent},
