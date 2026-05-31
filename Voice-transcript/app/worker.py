@@ -467,3 +467,10 @@ class WorkerSettings:
     max_tries = 3
     keep_result = 60
     job_timeout = 300  # 5 minutes — enough for AWS Transcribe poll loop
+    # Seconds between queue polls. arq's default (0.5s) fires a zrangebyscore
+    # ~2×/sec, 24/7 — the dominant driver of Upstash per-command billing. At 5s
+    # idle polling drops ~10×. Trade-off: a job starts up to ~5s after enqueue,
+    # which mainly affects the inbound-call notification published by
+    # process_inbound_call. Post-call transcribe/summarize jobs are unaffected
+    # in practice (they already run multi-second AWS/LLM loops).
+    poll_delay = 5
