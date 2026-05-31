@@ -58,7 +58,16 @@ def do_run_migrations(connection):
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(settings.DATABASE_URL, poolclass=pool.NullPool)
+    # Reuse the app's asyncpg connect args (PgBouncer transaction-pool safety).
+    # This engine connects FIRST at container boot (`alembic upgrade head` in
+    # start.sh), so without these it crashes the whole container before uvicorn.
+    from app.database import ASYNCPG_CONNECT_ARGS
+
+    engine = create_async_engine(
+        settings.DATABASE_URL,
+        poolclass=pool.NullPool,
+        connect_args=ASYNCPG_CONNECT_ARGS,
+    )
 
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)
