@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from app.integrations.aws_s3 import S3Client
 from app.integrations.aws_transcribe import TranscribeClient
 from app.database import get_session
+from app.core import plans
 
 
 class TranscribeService:
@@ -218,34 +219,48 @@ class TranscribeService:
                                 f"{call_row.duration // 60:02d}:{call_row.duration % 60:02d}"
                             )
 
-                    analysis.summary_status = "generating"
-                    await db.flush()
+                    # Plan gate (feature 032, FR-008): Basic orgs get no AI
+                    # summary. Free + Pro proceed. Unknown plan → treat as Free.
+                    from app.models.base import Organization as _Org
+                    summary_plan = None
+                    if call_row is not None:
+                        summary_plan = (await db.execute(
+                            select(_Org.plan).where(_Org.org_id == call_row.org_id)
+                        )).scalar()
 
-                    llm = LLMService(model="quality")
-                    insights = await llm.analyze_call(
-                        segments,
-                        prompt_override=prompt_override,
-                        agent_name=agent_name,
-                        customer_name=customer_name,
-                        campaign_name=campaign_name,
-                        call_duration=call_duration_str,
-                    )
-
-                    if not isinstance(insights, dict):
-                        print(f"⚠️ AI returned unexpected type: {type(insights)} — skipping")
-                        analysis.summary_status = "failed"
+                    if not plans.allows_summary(summary_plan):
+                        analysis.summary_status = "skipped"
+                        analysis.updated_at = datetime.utcnow()
+                        print("⏭️ AI summary skipped — plan has no AI summaries")
                     else:
-                        analysis.summary_sections    = insights.get("summary_sections")
-                        analysis.summary_status      = insights.get("summary_status", "failed")
-                        analysis.prompt_version_used = insights.get("prompt_version_used")
-                        analysis.summary             = insights.get("summary")
-                        analysis.sentiment           = insights.get("sentiment")
-                        analysis.key_points          = insights.get("key_points")
-                        analysis.next_action         = insights.get("next_action")
-                        analysis.input_tokens        = insights.get("input_tokens")
-                        analysis.output_tokens       = insights.get("output_tokens")
-                        analysis.updated_at          = datetime.utcnow()
-                        print(f"✅ AI insights saved — status: {analysis.summary_status}, version: {analysis.prompt_version_used}")
+                        analysis.summary_status = "generating"
+                        await db.flush()
+
+                        llm = LLMService(model="quality")
+                        insights = await llm.analyze_call(
+                            segments,
+                            prompt_override=prompt_override,
+                            agent_name=agent_name,
+                            customer_name=customer_name,
+                            campaign_name=campaign_name,
+                            call_duration=call_duration_str,
+                        )
+
+                        if not isinstance(insights, dict):
+                            print(f"⚠️ AI returned unexpected type: {type(insights)} — skipping")
+                            analysis.summary_status = "failed"
+                        else:
+                            analysis.summary_sections    = insights.get("summary_sections")
+                            analysis.summary_status      = insights.get("summary_status", "failed")
+                            analysis.prompt_version_used = insights.get("prompt_version_used")
+                            analysis.summary             = insights.get("summary")
+                            analysis.sentiment           = insights.get("sentiment")
+                            analysis.key_points          = insights.get("key_points")
+                            analysis.next_action         = insights.get("next_action")
+                            analysis.input_tokens        = insights.get("input_tokens")
+                            analysis.output_tokens       = insights.get("output_tokens")
+                            analysis.updated_at          = datetime.utcnow()
+                            print(f"✅ AI insights saved — status: {analysis.summary_status}, version: {analysis.prompt_version_used}")
 
                 except Exception as e:
                     print(f"⚠️ AI analysis failed: {type(e).__name__}: {e}")

@@ -7,7 +7,7 @@ from datetime import datetime
 import re
 
 from app.database import get_session
-from app.core.dependencies import get_current_user, require_admin
+from app.core.dependencies import get_current_user, require_admin, require_platform_admin
 from app.models.base import User
 from app.services.auth_service import AuthService
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +55,7 @@ class OrgResponse(BaseModel):
     is_active: bool
     num_agents: int
     max_phone_numbers: int
+    free_call_minutes_allowance: Optional[int] = None
     created_at: datetime
     model_config = {"from_attributes": True}
 
@@ -114,10 +115,24 @@ class RegisterRequest(BaseModel):
     primary_phone_number: Optional[str] = None  # E.164 format, optional
     secondary_phone_number: Optional[str] = None  # E.164 format, optional
 
-    # User
+    # Primary user (owner / admin of the org)
     full_name: str = Field(..., min_length=2, max_length=255)
     email: EmailStr
     password: str
+    role: Optional[str] = "owner"          # owner | admin | member | viewer
+
+    # Second user (created together with the org — every org starts with 2 users)
+    second_full_name: str = Field(..., min_length=2, max_length=255)
+    second_email: EmailStr
+    second_password: str
+    second_role: Optional[str] = "member"  # owner | admin | member | viewer
+
+    @field_validator("role", "second_role")
+    @classmethod
+    def valid_role(cls, v):
+        if v not in {"owner", "admin", "member", "viewer"}:
+            raise ValueError("role must be one of: owner, admin, member, viewer.")
+        return v
 
     @field_validator("primary_phone_number", "secondary_phone_number")
     @classmethod
@@ -161,6 +176,7 @@ async def create_organization(
     payload: OrgCreateRequest,
     request: Request,
     db: AsyncSession = Depends(get_session),
+    _admin: User = Depends(require_platform_admin),
 ):
     return await service.create_organization(
         db=db,
@@ -222,6 +238,7 @@ async def register(
     request: Request,
     response: Response,                          # ← add Response
     db: AsyncSession = Depends(get_session),
+    _admin: User = Depends(require_platform_admin),
 ):
     result = await service.register(db=db, payload=payload, request=request)
     # Only refresh_token goes in HttpOnly cookie

@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core import plans
 from app.integrations.llm_client import LLMClient
 from app.models.base import Campaign, CampaignSettings, Lead, LeadBriefing, Organization, User
 from app.services import timezone_service
@@ -153,6 +154,21 @@ async def create_or_regenerate_briefing(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Lead has no associated campaign",
+        )
+
+    # Plan gate: lead briefings are a Pro-only AI feature (feature 032, FR-009).
+    # Free and Basic orgs are refused; previously generated briefings are never
+    # deleted on a downgrade.
+    org_plan_result = await session.execute(
+        select(Organization.plan).where(Organization.org_id == current_user.org_id)
+    )
+    if not plans.allows_briefing(org_plan_result.scalar()):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "BRIEFING_REQUIRES_PRO",
+                "message": "Lead briefings are available on the Pro plan.",
+            },
         )
 
     settings: Optional[CampaignSettings] = campaign.settings

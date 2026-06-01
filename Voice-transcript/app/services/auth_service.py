@@ -16,6 +16,7 @@ from app.core.security import (
 )
 from app.core.config import settings
 from app.services.org_phone_number_service import OrgPhoneNumberService
+from app.services import plan_service
 
 ROLE_HIERARCHY = {"owner": 4, "admin": 3, "member": 2, "viewer": 1}
 MAX_ATTEMPTS = 5
@@ -46,14 +47,16 @@ class AuthService:
                 detail=f"Organization '{org_name}' already exists.",
             )
 
+        # The plan owns the seat limit and the Free allowance; `num_agents` from
+        # the caller is intentionally ignored (feature 032). apply_plan_to_org
+        # sets plan, num_agents, and the Free columns consistently.
         org = Organization(
             org_name=org_name,
-            plan=plan or "free",
             bus_type=bus_type,
             calls_destination=calls_destination,
-            num_agents=num_agents,
             max_phone_numbers=max_phone_numbers,
         )
+        plan_service.apply_plan_to_org(org, plan)
         db.add(org)
         await db.commit()
         await db.refresh(org)
@@ -152,12 +155,28 @@ class AuthService:
     # -- SIGN UP ----------------------
     async def register(self, db: AsyncSession, payload, request: Request):
 
-        # Guard: email already exists
+        # Guard: email already exists (primary user)
         email_result = await db.execute(select(User).where(User.email == payload.email.lower()))
         if email_result.scalars().first():
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="An account with this email already exists.",
+            )
+
+        # Every org is created with two users (feature 032). Guard the second
+        # user's email: must be present, distinct from the first, and unused.
+        if payload.email.lower() == payload.second_email.lower():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The two users must have different email addresses.",
+            )
+        second_exists = await db.execute(
+            select(User).where(User.email == payload.second_email.lower())
+        )
+        if second_exists.scalars().first():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with the second email already exists.",
             )
 
         # Guard: org name already exists
@@ -168,27 +187,38 @@ class AuthService:
                 detail=f"Organization '{payload.org_name}' already exists.",
             )
 
-        # Create Organization
+        # Create Organization. The plan drives the seat limit and the Free
+        # allowance (feature 032); a caller-supplied num_agents is ignored.
         org = Organization(
             org_name=payload.org_name,
-            plan=payload.plan or "free",
             bus_type=payload.bus_type,
             calls_destination=payload.calls_destination,
-            num_agents=payload.num_agents or 1,
             max_phone_numbers=getattr(payload, 'max_phone_numbers', 2) or 2,
         )
+        plan_service.apply_plan_to_org(org, payload.plan)
         db.add(org)
         await db.flush()        # get org_id before creating user
 
-        # Create Owner user
+        # Create Owner user (the admin) + the second user together — every org
+        # starts with two users (feature 032). Both fit any plan (Free seats=2).
         user = User(
             org_id=org.org_id,
             email=payload.email.lower(),
             full_name=payload.full_name,
             hashed_password=hash_password(payload.password),
-            role="owner",       # first user is always owner
+            role=getattr(payload, "role", None) or "owner",   # caller-specified, default owner
         )
         db.add(user)
+
+        second_user = User(
+            org_id=org.org_id,
+            email=payload.second_email.lower(),
+            full_name=payload.second_full_name,
+            hashed_password=hash_password(payload.second_password),
+            role=getattr(payload, "second_role", None) or "member",  # caller-specified, default member
+        )
+        db.add(second_user)
+
         await db.commit()
         await db.refresh(user)
         await db.refresh(org)

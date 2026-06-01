@@ -9,7 +9,7 @@ from fastapi.openapi.utils import get_openapi
 from redis.exceptions import RedisError
 import os
 
-from app.api.v1 import calls, auth, campaigns, leads, lead_management, calls_test, dashboard, contacts, org_phone_numbers, billing, events
+from app.api.v1 import calls, auth, campaigns, leads, lead_management, calls_test, dashboard, contacts, org_phone_numbers, billing, events, admin
 from app.core.config import settings
 from app.integrations import redis_client
 from app.integrations.redis_client import init_redis_clients, close_redis_clients
@@ -126,6 +126,7 @@ app.include_router(contacts.router,        prefix="/api/v1")
 app.include_router(org_phone_numbers.router, prefix="/api/v1")
 app.include_router(billing.router,           prefix="/api/v1")
 app.include_router(events.router,            prefix="/api/v1")
+app.include_router(admin.router,             prefix="/api/v1")
 
 
 # ── Root ──────────────────────────────────────────────────────────

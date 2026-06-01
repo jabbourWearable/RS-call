@@ -40,6 +40,13 @@ class Organization(SQLModel, table=True):
     greeting_audio_url: Optional[str] = Field(default=None)
     timezone: str = Field(default="Asia/Jerusalem", max_length=64, nullable=False)
     timezone_is_default: bool = Field(default=True, nullable=False)
+    # Subscription plans (feature 032-subscription-plan-tiers).
+    # Free-plan call-minute allowance (≤ 50). NULL for paid plans (unlimited).
+    free_call_minutes_allowance: Optional[int] = Field(default=None)
+    # Start of the current Free period; billable minutes since this instant are
+    # counted against the allowance. Rewritten on each (re)assignment to Free so
+    # the 50-minute trial resets. NULL for paid plans.
+    free_minutes_started_at: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     # Relationships

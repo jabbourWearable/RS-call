@@ -84,6 +84,33 @@ def compute_base_fee_agorot(price_list: BillingPriceList) -> int:
     return price_list.base_fee_agorot
 
 
+async def sum_billable_minutes(
+    session: AsyncSession,
+    org_id: UUID,
+    since: Optional[datetime] = None,
+    until: Optional[datetime] = None,
+) -> int:
+    """Total billable minutes for an org's calls in the [since, until) window.
+
+    Applies the canonical billing rule (calls < 10s are non-billable; otherwise
+    minutes are rounded up). `since`/`until` are optional so this serves both
+    the billing period (both bounds) and the Free-plan lifetime/period counter
+    (just `since`). Reused by the Free-minute gate so the trial counter and the
+    invoice always agree (spec FR-004).
+    """
+    conditions = [Call.org_id == org_id]
+    if since is not None:
+        conditions.append(Call.created_at >= since)
+    if until is not None:
+        conditions.append(Call.created_at < until)
+    result = await session.execute(select(Call.duration).where(*conditions))
+    total_minutes = 0
+    for (duration,) in result.all():
+        if (duration or 0) >= 10:
+            total_minutes += math.ceil(duration / 60)
+    return total_minutes
+
+
 async def compute_call_cost(
     session: AsyncSession,
     org_id: UUID,
@@ -92,19 +119,7 @@ async def compute_call_cost(
     price_list: BillingPriceList,
 ) -> tuple[int, int]:
     """Returns (total_billable_minutes, total_cost_agorot)."""
-    result = await session.execute(
-        select(Call.call_id, Call.duration)
-        .where(
-            Call.org_id == org_id,
-            Call.created_at >= start_utc,
-            Call.created_at < end_utc,
-        )
-    )
-    rows = result.all()
-    total_minutes = 0
-    for _, duration in rows:
-        if (duration or 0) >= 10:
-            total_minutes += math.ceil(duration / 60)
+    total_minutes = await sum_billable_minutes(session, org_id, start_utc, end_utc)
     return total_minutes, total_minutes * price_list.per_call_minute_agorot
 
 

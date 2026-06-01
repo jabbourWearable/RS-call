@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # and similar dev-only leniencies.
     ENV: str = "dev"
 
+    # Subscription plans (feature 032-subscription-plan-tiers).
+    # The single platform owner allowed to create organizations and change an
+    # org's plan via the protected admin action. The authenticated user's email
+    # must match this value exactly. Leave empty to disable plan management for
+    # everyone.
+    PLATFORM_ADMIN_EMAIL: str = ""
+
     # Redis (feature 020-redis-integration, Phase 1)
     # DB 0 for pub/sub + transient app state; DB 1 for the arq job queue.
     REDIS_URL: str = "redis://localhost:6379/0"

@@ -8,6 +8,7 @@ from typing import Optional
 
 from app.database import get_session
 from app.core.security import decode_access_token
+from app.core.config import settings
 from app.models.base import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -64,3 +65,20 @@ def require_role(*roles: str):
 require_owner = require_role("owner")
 require_admin = require_role("owner", "admin")
 require_member = require_role("owner", "admin", "member")
+
+
+async def require_platform_admin(current_user: User = Depends(get_current_user)) -> User:
+    """Allow only the single configured platform owner (cross-org admin action).
+
+    Feature 032-subscription-plan-tiers. Plans are a platform-level concern, not
+    a per-org role, so this is gated by the configured PLATFORM_ADMIN_EMAIL
+    rather than the per-org role hierarchy. Ordinary org owners/admins are
+    rejected (spec FR-014). If PLATFORM_ADMIN_EMAIL is unset, no one passes.
+    """
+    admin_email = (settings.PLATFORM_ADMIN_EMAIL or "").strip().lower()
+    if not admin_email or current_user.email.strip().lower() != admin_email:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires platform administrator.",
+        )
+    return current_user

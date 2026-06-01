@@ -10,4 +10,9 @@ export const environment = {
     adminWhatsAppNumber: '+972509444706',
     eventsStreamPath: '/events/stream',
     inboundNotificationsPollIntervalMs: 600_000,
+    // EmailJS — same account/template as the landing-page signup form.
+    // Used by the Free-plan in-app upgrade request (feature 032).
+    emailjsServiceId: 'service_kolligent',
+    emailjsTemplateId: 'template_4z9pszu',
+    emailjsPublicKey: 'xpxVt0mNHBM9yL17J',
 };
