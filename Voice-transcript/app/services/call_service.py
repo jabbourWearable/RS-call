@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from typing import Optional, List, Dict
 
-from app.models.base import Call, Lead, Campaign, CampaignSettings, User, CallAnalysis, OrgPhoneNumber, LeadStatusHistory
+from app.models.base import Call, Lead, Campaign, CampaignSettings, User, CallAnalysis, OrgPhoneNumber, LeadStatusHistory, Organization
 from app.services import dashboard_service
+from app.services import plan_service
+from app.core import plans
 from app.services.transcibe_service import TranscribeService
 from app.services.llm_service import LLMService
 from app.integrations.twilio_client import TwilioClient
@@ -75,6 +77,15 @@ class CallService:
 
         if not lead or not campaign:
             raise HTTPException(status_code=404, detail="Lead or Campaign not found.")
+
+        # Plan gate: a Free org that has used its 50-minute allowance is blocked
+        # from starting new outbound calls (feature 032, FR-005). No-op for paid.
+        org_result = await db.execute(
+            select(Organization).where(Organization.org_id == current_user.org_id)
+        )
+        org = org_result.scalars().first()
+        if org:
+            await plan_service.assert_can_start_call(db, org)
 
         # Get Caller ID from Settings
         settings_result = await db.execute(
@@ -380,26 +391,34 @@ class CallService:
                             if call.duration else ""
                         )
 
-                        analysis.summary_status = "generating"
-                        llm = LLMService(model="quality")
-                        insights = await llm.analyze_call(
-                            data["segments"],
-                            prompt_override=prompt_override,
-                            agent_name=agent_name,
-                            customer_name=customer_name,
-                            campaign_name=campaign_name,
-                            call_duration=call_duration_str,
-                        )
+                        # Plan gate (feature 032, FR-008): Basic orgs get no AI
+                        # summary. Free + Pro proceed.
+                        _plan = (await db.execute(
+                            select(Organization.plan).where(Organization.org_id == call.org_id)
+                        )).scalar()
+                        if not plans.allows_summary(_plan):
+                            analysis.summary_status = "skipped"
+                        else:
+                            analysis.summary_status = "generating"
+                            llm = LLMService(model="quality")
+                            insights = await llm.analyze_call(
+                                data["segments"],
+                                prompt_override=prompt_override,
+                                agent_name=agent_name,
+                                customer_name=customer_name,
+                                campaign_name=campaign_name,
+                                call_duration=call_duration_str,
+                            )
 
-                        analysis.summary_sections    = insights.get("summary_sections")
-                        analysis.summary_status      = insights.get("summary_status", "failed")
-                        analysis.prompt_version_used = insights.get("prompt_version_used")
-                        analysis.summary             = insights.get("summary")
-                        analysis.sentiment           = insights.get("sentiment")
-                        analysis.key_points          = insights.get("key_points")
-                        analysis.next_action         = insights.get("next_action")
-                        analysis.input_tokens        = insights.get("input_tokens")
-                        analysis.output_tokens       = insights.get("output_tokens")
+                            analysis.summary_sections    = insights.get("summary_sections")
+                            analysis.summary_status      = insights.get("summary_status", "failed")
+                            analysis.prompt_version_used = insights.get("prompt_version_used")
+                            analysis.summary             = insights.get("summary")
+                            analysis.sentiment           = insights.get("sentiment")
+                            analysis.key_points          = insights.get("key_points")
+                            analysis.next_action         = insights.get("next_action")
+                            analysis.input_tokens        = insights.get("input_tokens")
+                            analysis.output_tokens       = insights.get("output_tokens")
 
                     analysis.updated_at = datetime.utcnow()
                     await db.commit()

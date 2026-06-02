@@ -11,6 +11,7 @@ from app.core.dependencies import get_current_user, require_admin
 from app.models.base import User, Organization
 from app.services.org_phone_number_service import OrgPhoneNumberService
 from app.services import timezone_service
+from app.services import plan_service
 from sqlalchemy.future import select
 
 router = APIRouter(prefix="/organizations", tags=["Organization Phone Numbers"])
@@ -83,6 +84,10 @@ class OrgSettingsResponse(BaseModel):
     num_agents: int
     timezone: str
     timezone_is_default: bool
+    # Subscription plans (feature 032). Free usage is null for paid plans.
+    free_call_minutes_allowance: Optional[int] = None
+    free_minutes_used: Optional[int] = None
+    free_minutes_remaining: Optional[int] = None
     model_config = {"from_attributes": True}
 
 
@@ -168,7 +173,22 @@ async def get_org_settings(
     if not org:
         from fastapi import HTTPException, status
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found.")
-    return org
+    # Surface Free-plan trial usage (null for paid plans) so the UI can show
+    # "X of 50 trial minutes used" (feature 032).
+    usage = await plan_service.free_usage(db, org)
+    return OrgSettingsResponse(
+        org_id=org.org_id,
+        org_name=org.org_name,
+        plan=org.plan,
+        bus_type=org.bus_type,
+        max_phone_numbers=org.max_phone_numbers,
+        num_agents=org.num_agents,
+        timezone=org.timezone,
+        timezone_is_default=org.timezone_is_default,
+        free_call_minutes_allowance=usage["allowance"],
+        free_minutes_used=usage["used"],
+        free_minutes_remaining=usage["remaining"],
+    )
 
 
 @router.patch("/settings", response_model=OrgSettingsResponse)

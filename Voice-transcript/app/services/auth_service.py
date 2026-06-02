@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from app.core.security import (
 )
 from app.core.config import settings
 from app.services.org_phone_number_service import OrgPhoneNumberService
+from app.services import plan_service
 
 ROLE_HIERARCHY = {"owner": 4, "admin": 3, "member": 2, "viewer": 1}
 MAX_ATTEMPTS = 5
@@ -46,14 +48,16 @@ class AuthService:
                 detail=f"Organization '{org_name}' already exists.",
             )
 
+        # The plan owns the seat limit and the Free allowance; `num_agents` from
+        # the caller is intentionally ignored (feature 032). apply_plan_to_org
+        # sets plan, num_agents, and the Free columns consistently.
         org = Organization(
             org_name=org_name,
-            plan=plan or "free",
             bus_type=bus_type,
             calls_destination=calls_destination,
-            num_agents=num_agents,
             max_phone_numbers=max_phone_numbers,
         )
+        plan_service.apply_plan_to_org(org, plan)
         db.add(org)
         await db.commit()
         await db.refresh(org)
@@ -95,6 +99,14 @@ class AuthService:
     password: str,
     role: str
     ) -> User:
+
+        # Guard: owner is reserved for the platform (feature 032) — customers
+        # may only be admin/member/viewer.
+        if role == "owner":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="The 'owner' role is reserved for the platform; choose admin, member, or viewer.",
+            )
 
         # Guard: org must exist
         org_result = await db.execute(select(Organization).where(Organization.org_id == org_id))
@@ -152,7 +164,22 @@ class AuthService:
     # -- SIGN UP ----------------------
     async def register(self, db: AsyncSession, payload, request: Request):
 
-        # Guard: email already exists
+        # Platform config: the owner of every org is YOUR alias account, and you
+        # control its password (feature 032). Both must be configured.
+        owner_password = (settings.PLATFORM_OWNER_PASSWORD or "").strip()
+        base_admin = (settings.PLATFORM_ADMIN_EMAIL or "").strip().lower()
+        if not owner_password:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="PLATFORM_OWNER_PASSWORD is not configured.",
+            )
+        if not base_admin or "@" not in base_admin:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="PLATFORM_ADMIN_EMAIL is not configured.",
+            )
+
+        # Guard: customer email already exists
         email_result = await db.execute(select(User).where(User.email == payload.email.lower()))
         if email_result.scalars().first():
             raise HTTPException(
@@ -168,27 +195,52 @@ class AuthService:
                 detail=f"Organization '{payload.org_name}' already exists.",
             )
 
-        # Create Organization
+        # Derive a unique owner alias from your admin email: local+<slug>@domain
+        local, _, domain = base_admin.partition("@")
+        slug = re.sub(r"[^a-z0-9]+", "", payload.org_name.lower())[:30] or "org"
+        owner_email = f"{local}+{slug}@{domain}"
+        suffix = 1
+        while (await db.execute(select(User).where(User.email == owner_email))).scalars().first():
+            suffix += 1
+            owner_email = f"{local}+{slug}{suffix}@{domain}"
+        if owner_email == payload.email.lower():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Customer email collides with the reserved owner alias; use a different one.",
+            )
+
+        # Create Organization. The plan drives the seat limit and the Free
+        # allowance (feature 032); a caller-supplied num_agents is ignored.
         org = Organization(
             org_name=payload.org_name,
-            plan=payload.plan or "free",
             bus_type=payload.bus_type,
             calls_destination=payload.calls_destination,
-            num_agents=payload.num_agents or 1,
             max_phone_numbers=getattr(payload, 'max_phone_numbers', 2) or 2,
         )
+        plan_service.apply_plan_to_org(org, payload.plan)
         db.add(org)
-        await db.flush()        # get org_id before creating user
+        await db.flush()        # get org_id before creating users
 
-        # Create Owner user
+        # OWNER = your alias account (you control the password). It fills the
+        # second Free seat. The customer is the provided user and is never owner.
+        owner = User(
+            org_id=org.org_id,
+            email=owner_email,
+            full_name=f"{payload.org_name} Owner",
+            hashed_password=hash_password(owner_password),
+            role="owner",
+        )
+        db.add(owner)
+
         user = User(
             org_id=org.org_id,
             email=payload.email.lower(),
             full_name=payload.full_name,
             hashed_password=hash_password(payload.password),
-            role="owner",       # first user is always owner
+            role=(getattr(payload, "role", None) or "admin"),  # customer; never owner
         )
         db.add(user)
+
         await db.commit()
         await db.refresh(user)
         await db.refresh(org)

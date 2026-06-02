@@ -199,10 +199,20 @@ export class RollService implements OnDestroy {
                     this.startPolling();
                 },
                 error: (err) => {
+                    const detail = err?.error?.detail ?? '';
+
+                    // Free plan exhausted its 50-minute trial (feature 032).
+                    if (err?.status === 403 && detail?.code === 'FREE_PLAN_LIMIT_REACHED') {
+                        this._error$.next('BILLING.FREE_LIMIT_REACHED_BODY');
+                        this._isActive$.next(false);
+                        this.twilioService.destroy();
+                        this.activeCampaignId = null;
+                        return;
+                    }
+
                     // Backend says roll is already active (stale state from prev session)
                     // → re-attach to it instead of showing an error
-                    const detail = err?.error?.detail ?? '';
-                    if (err?.status === 400 && detail.includes('already active')) {
+                    if (err?.status === 400 && typeof detail === 'string' && detail.includes('already active')) {
                         this._isActive$.next(true);
                         this.startPolling();
                         return;

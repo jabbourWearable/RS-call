@@ -9,10 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
 
-from app.models.base import Call, Lead, Campaign, CampaignSettings, User, OrgPhoneNumber
+from app.models.base import Call, Lead, Campaign, CampaignSettings, User, OrgPhoneNumber, Organization
 from app.core.config import settings
 from app.integrations.twilio_client import TwilioClient
 from app.services import lock_service
+from app.services import plan_service
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +77,16 @@ class RollService:
 
         campaign = await RollService._get_campaign(db, campaign_id, current_user)
         settings_obj = await RollService._get_settings(db, campaign_id)
+
+        # Plan gate: a Free org that has exhausted its 50-minute allowance cannot
+        # start a roll (feature 032, FR-005). The check runs once at start; in
+        # the low-volume Free tier (1 agent) that is sufficient.
+        org_result = await db.execute(
+            select(Organization).where(Organization.org_id == current_user.org_id)
+        )
+        org = org_result.scalars().first()
+        if org:
+            await plan_service.assert_can_start_call(db, org)
 
         if settings_obj.roll_active:
             raise HTTPException(

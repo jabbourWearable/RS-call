@@ -228,6 +228,15 @@
                     {{ 'APP_SETTINGS.BTN_REQUEST_UPGRADE' | translate }}
                 </button>
             </div>
+            <!-- Free-trial minutes usage (feature 032) -->
+            @if (settings.plan === 'free' && settings.free_call_minutes_allowance != null) {
+                <p class="text-xs text-gray-400 mt-[6px]">
+                    {{ 'BILLING.FREE_MINUTES_USED' | translate: {
+                        used: settings.free_minutes_used ?? 0,
+                        allowance: settings.free_call_minutes_allowance
+                    } }}
+                </p>
+            }
         </div>
 
     </div>

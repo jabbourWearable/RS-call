@@ -1,0 +1,143 @@
+@if (isFree() && !dismissed()) {
+    <!-- Banner -->
+    <div class="flex flex-wrap items-center justify-between gap-[12px] mb-[20px] px-[18px] py-[14px] rounded-md border border-primary-200 dark:border-[#172036] bg-primary-50 dark:bg-[#0d1628]">
+        <div class="flex items-center gap-[10px]">
+            <i class="material-symbols-outlined text-primary-500 !text-[22px]">rocket_launch</i>
+            <p class="text-sm text-black dark:text-white !mb-0">
+                @if (minutesAllowance() != null) {
+                    {{ 'BILLING.FREE_BANNER_TEXT_MINUTES' | translate: { remaining: minutesRemaining() ?? 0, allowance: minutesAllowance() } }}
+                } @else {
+                    {{ 'BILLING.FREE_BANNER_TEXT' | translate }}
+                }
+            </p>
+        </div>
+        <div class="flex items-center gap-[10px]">
+            <button
+                type="button"
+                (click)="openForm()"
+                class="inline-flex items-center gap-[6px] text-sm font-medium rounded-md bg-primary-500 hover:bg-primary-600 text-white py-[7px] px-[15px] transition-all"
+            >
+                <i class="material-symbols-outlined !text-[18px]">upgrade</i>
+                {{ 'BILLING.FREE_BANNER_CTA' | translate }}
+            </button>
+            <button
+                type="button"
+                (click)="dismiss()"
+                [attr.aria-label]="'BILLING.UPGRADE_FORM_CANCEL' | translate"
+                class="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+                <i class="material-symbols-outlined !text-[20px]">close</i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Upgrade request modal -->
+    @if (formOpen()) {
+        <div class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 px-[15px]" (click)="closeForm()">
+            <div class="w-full max-w-[460px] bg-white dark:bg-[#0c1427] rounded-md p-[25px]" (click)="$event.stopPropagation()">
+                <div class="flex items-center justify-between mb-[18px]">
+                    <h5 class="!mb-0 text-black dark:text-white">{{ 'BILLING.UPGRADE_FORM_TITLE' | translate }}</h5>
+                    <button type="button" (click)="closeForm()" class="text-gray-400 hover:text-gray-600">
+                        <i class="material-symbols-outlined">close</i>
+                    </button>
+                </div>
+
+                @if (state() === 'success') {
+                    <div class="text-center py-[20px]">
+                        <i class="material-symbols-outlined text-green-500 !text-[40px]">check_circle</i>
+                        <p class="mt-[10px] text-sm text-black dark:text-white">{{ 'BILLING.UPGRADE_FORM_SUCCESS' | translate }}</p>
+                        <button type="button" (click)="closeForm()" class="mt-[16px] text-sm font-medium rounded-md bg-primary-500 hover:bg-primary-600 text-white py-[8px] px-[18px]">
+                            {{ 'BILLING.UPGRADE_FORM_CLOSE' | translate }}
+                        </button>
+                    </div>
+                } @else {
+                    <!-- Org name (locked) -->
+                    <div class="mb-[15px]">
+                        <label class="mb-[8px] text-black dark:text-white font-medium block text-sm">
+                            {{ 'BILLING.UPGRADE_FORM_ORG' | translate }}
+                        </label>
+                        <input
+                            type="text"
+                            [value]="orgName"
+                            readonly
+                            class="h-[48px] rounded-md text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0d1628] px-[15px] block w-full outline-0 cursor-not-allowed"
+                        />
+                    </div>
+
+                    <!-- Contact name (locked) -->
+                    <div class="mb-[15px]">
+                        <label class="mb-[8px] text-black dark:text-white font-medium block text-sm">
+                            {{ 'BILLING.UPGRADE_FORM_CONTACT' | translate }}
+                        </label>
+                        <input
+                            type="text"
+                            [value]="contactName"
+                            readonly
+                            class="h-[48px] rounded-md text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0d1628] px-[15px] block w-full outline-0 cursor-not-allowed"
+                        />
+                    </div>
+
+                    <!-- Phone (required) -->
+                    <div class="mb-[15px]">
+                        <label class="mb-[8px] text-black dark:text-white font-medium block text-sm">
+                            {{ 'BILLING.UPGRADE_FORM_PHONE' | translate }} <span class="text-red-500">*</span>
+                        </label>
+                        <input
+                            type="tel"
+                            [(ngModel)]="phone"
+                            [placeholder]="'BILLING.UPGRADE_FORM_PHONE_PH' | translate"
+                            class="h-[48px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0d1628] px-[15px] block w-full outline-0"
+                        />
+                    </div>
+
+                    <!-- Number of agents (optional) -->
+                    <div class="mb-[15px]">
+                        <label class="mb-[8px] text-black dark:text-white font-medium block text-sm">
+                            {{ 'BILLING.UPGRADE_FORM_AGENTS' | translate }}
+                        </label>
+                        <select
+                            [(ngModel)]="agents"
+                            class="h-[48px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0d1628] px-[15px] block w-full outline-0"
+                        >
+                            <option value="">{{ 'BILLING.UPGRADE_FORM_AGENTS_PH' | translate }}</option>
+                            @for (range of agentRanges; track range) {
+                                <option [value]="range">{{ range }}</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Additional comments (optional) -->
+                    <div class="mb-[20px]">
+                        <label class="mb-[8px] text-black dark:text-white font-medium block text-sm">
+                            {{ 'BILLING.UPGRADE_FORM_NOTES' | translate }}
+                        </label>
+                        <textarea
+                            [(ngModel)]="extraComments"
+                            rows="3"
+                            [placeholder]="'BILLING.UPGRADE_FORM_NOTES_PH' | translate"
+                            class="rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0d1628] px-[15px] py-[10px] block w-full outline-0"
+                        ></textarea>
+                    </div>
+
+                    @if (state() === 'error') {
+                        <p class="mb-[12px] text-sm text-red-500">{{ 'BILLING.UPGRADE_FORM_ERROR' | translate }}</p>
+                    }
+
+                    <div class="flex items-center justify-end gap-[10px]">
+                        <button type="button" (click)="closeForm()" class="text-sm font-medium rounded-md border border-gray-200 dark:border-[#172036] text-black dark:text-white py-[8px] px-[18px]">
+                            {{ 'BILLING.UPGRADE_FORM_CANCEL' | translate }}
+                        </button>
+                        <button
+                            type="button"
+                            (click)="submit()"
+                            [disabled]="state() === 'loading' || !canSubmit"
+                            class="inline-flex items-center gap-[6px] text-sm font-medium rounded-md bg-primary-500 hover:bg-primary-600 text-white py-[8px] px-[18px] disabled:opacity-60"
+                        >
+                            {{ (state() === 'loading' ? 'BILLING.UPGRADE_FORM_SENDING' : 'BILLING.UPGRADE_FORM_SUBMIT') | translate }}
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}

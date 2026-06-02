@@ -18,6 +18,11 @@ try {
 
 const apiUrl = process.env.API_URL;
 const adminWhatsAppNumber = process.env.ADMIN_WHATSAPP_NUMBER || '+972509444706';
+// EmailJS (same account as the landing-page signup form) — feature 032.
+// These are publishable identifiers, safe to ship in the frontend bundle.
+const emailjsServiceId = process.env.EMAILJS_SERVICE_ID || 'service_kolligent';
+const emailjsTemplateId = process.env.EMAILJS_TEMPLATE_ID || 'template_4z9pszu';
+const emailjsPublicKey = process.env.EMAILJS_PUBLIC_KEY || 'xpxVt0mNHBM9yL17J';
 
 if (!apiUrl) {
   console.error('[generate-env] Missing API_URL. Set it in Frontend-voice/.env (local) or in Vercel Environment Variables (prod).');
@@ -36,6 +41,9 @@ export const environment = {
     adminWhatsAppNumber: '${adminWhatsAppNumber}',
     eventsStreamPath: '/events/stream',
     inboundNotificationsPollIntervalMs: 600_000,
+    emailjsServiceId: '${emailjsServiceId}',
+    emailjsTemplateId: '${emailjsTemplateId}',
+    emailjsPublicKey: '${emailjsPublicKey}',
 };
 `;
 

@@ -681,6 +681,16 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                     };
                     this.timelineEvents = [...this.timelineEvents, event];
                 },
+                error: (err) => {
+                    // Free plan exhausted its 50-minute trial (feature 032):
+                    // show the translated upgrade message and tear down the
+                    // half-initialized Twilio device.
+                    const detail = err?.error?.detail;
+                    if (err?.status === 403 && detail?.code === 'FREE_PLAN_LIMIT_REACHED') {
+                        this.toast.show('BILLING.FREE_LIMIT_REACHED_BODY');
+                    }
+                    this.twilioService.destroy();
+                },
             });
     }
 

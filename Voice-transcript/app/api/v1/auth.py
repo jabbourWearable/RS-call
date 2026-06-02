@@ -7,7 +7,7 @@ from datetime import datetime
 import re
 
 from app.database import get_session
-from app.core.dependencies import get_current_user, require_admin
+from app.core.dependencies import get_current_user, require_admin, require_owner, require_platform_admin
 from app.models.base import User
 from app.services.auth_service import AuthService
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,6 +55,7 @@ class OrgResponse(BaseModel):
     is_active: bool
     num_agents: int
     max_phone_numbers: int
+    free_call_minutes_allowance: Optional[int] = None
     created_at: datetime
     model_config = {"from_attributes": True}
 
@@ -114,10 +115,21 @@ class RegisterRequest(BaseModel):
     primary_phone_number: Optional[str] = None  # E.164 format, optional
     secondary_phone_number: Optional[str] = None  # E.164 format, optional
 
-    # User
+    # Customer user. The org's OWNER is auto-created as your alias account
+    # (feature 032); customers can be admin/member/viewer but never owner.
     full_name: str = Field(..., min_length=2, max_length=255)
     email: EmailStr
     password: str
+    role: Optional[str] = "admin"          # admin | member | viewer (owner is reserved)
+
+    @field_validator("role")
+    @classmethod
+    def valid_customer_role(cls, v):
+        if v == "owner":
+            raise ValueError("owner is reserved for the platform; customers may be admin, member, or viewer.")
+        if v not in {"admin", "member", "viewer"}:
+            raise ValueError("role must be one of: admin, member, viewer.")
+        return v
 
     @field_validator("primary_phone_number", "secondary_phone_number")
     @classmethod
@@ -161,6 +173,7 @@ async def create_organization(
     payload: OrgCreateRequest,
     request: Request,
     db: AsyncSession = Depends(get_session),
+    _admin: User = Depends(require_platform_admin),
 ):
     return await service.create_organization(
         db=db,
@@ -177,9 +190,9 @@ async def create_organization(
 @router.post("/CreateUsers", response_model=UserResponse, status_code=201)
 async def create_user(
     payload: UserCreateRequest,
-    db: AsyncSession = Depends(get_session)
-    
-    ):
+    db: AsyncSession = Depends(get_session),
+    _: User = Depends(require_owner),
+):
     return await service.create_user(
         db=db,
         org_id=payload.org_id,
@@ -222,6 +235,7 @@ async def register(
     request: Request,
     response: Response,                          # ← add Response
     db: AsyncSession = Depends(get_session),
+    _admin: User = Depends(require_platform_admin),
 ):
     result = await service.register(db=db, payload=payload, request=request)
     # Only refresh_token goes in HttpOnly cookie
