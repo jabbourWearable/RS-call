@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -99,6 +100,14 @@ class AuthService:
     role: str
     ) -> User:
 
+        # Guard: owner is reserved for the platform (feature 032) — customers
+        # may only be admin/member/viewer.
+        if role == "owner":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="The 'owner' role is reserved for the platform; choose admin, member, or viewer.",
+            )
+
         # Guard: org must exist
         org_result = await db.execute(select(Organization).where(Organization.org_id == org_id))
         org = org_result.scalars().first()
@@ -155,28 +164,27 @@ class AuthService:
     # -- SIGN UP ----------------------
     async def register(self, db: AsyncSession, payload, request: Request):
 
-        # Guard: email already exists (primary user)
+        # Platform config: the owner of every org is YOUR alias account, and you
+        # control its password (feature 032). Both must be configured.
+        owner_password = (settings.PLATFORM_OWNER_PASSWORD or "").strip()
+        base_admin = (settings.PLATFORM_ADMIN_EMAIL or "").strip().lower()
+        if not owner_password:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="PLATFORM_OWNER_PASSWORD is not configured.",
+            )
+        if not base_admin or "@" not in base_admin:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="PLATFORM_ADMIN_EMAIL is not configured.",
+            )
+
+        # Guard: customer email already exists
         email_result = await db.execute(select(User).where(User.email == payload.email.lower()))
         if email_result.scalars().first():
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="An account with this email already exists.",
-            )
-
-        # Every org is created with two users (feature 032). Guard the second
-        # user's email: must be present, distinct from the first, and unused.
-        if payload.email.lower() == payload.second_email.lower():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="The two users must have different email addresses.",
-            )
-        second_exists = await db.execute(
-            select(User).where(User.email == payload.second_email.lower())
-        )
-        if second_exists.scalars().first():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with the second email already exists.",
             )
 
         # Guard: org name already exists
@@ -185,6 +193,20 @@ class AuthService:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Organization '{payload.org_name}' already exists.",
+            )
+
+        # Derive a unique owner alias from your admin email: local+<slug>@domain
+        local, _, domain = base_admin.partition("@")
+        slug = re.sub(r"[^a-z0-9]+", "", payload.org_name.lower())[:30] or "org"
+        owner_email = f"{local}+{slug}@{domain}"
+        suffix = 1
+        while (await db.execute(select(User).where(User.email == owner_email))).scalars().first():
+            suffix += 1
+            owner_email = f"{local}+{slug}{suffix}@{domain}"
+        if owner_email == payload.email.lower():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Customer email collides with the reserved owner alias; use a different one.",
             )
 
         # Create Organization. The plan drives the seat limit and the Free
@@ -197,27 +219,27 @@ class AuthService:
         )
         plan_service.apply_plan_to_org(org, payload.plan)
         db.add(org)
-        await db.flush()        # get org_id before creating user
+        await db.flush()        # get org_id before creating users
 
-        # Create Owner user (the admin) + the second user together — every org
-        # starts with two users (feature 032). Both fit any plan (Free seats=2).
+        # OWNER = your alias account (you control the password). It fills the
+        # second Free seat. The customer is the provided user and is never owner.
+        owner = User(
+            org_id=org.org_id,
+            email=owner_email,
+            full_name=f"{payload.org_name} Owner",
+            hashed_password=hash_password(owner_password),
+            role="owner",
+        )
+        db.add(owner)
+
         user = User(
             org_id=org.org_id,
             email=payload.email.lower(),
             full_name=payload.full_name,
             hashed_password=hash_password(payload.password),
-            role=getattr(payload, "role", None) or "owner",   # caller-specified, default owner
+            role=(getattr(payload, "role", None) or "admin"),  # customer; never owner
         )
         db.add(user)
-
-        second_user = User(
-            org_id=org.org_id,
-            email=payload.second_email.lower(),
-            full_name=payload.second_full_name,
-            hashed_password=hash_password(payload.second_password),
-            role=getattr(payload, "second_role", None) or "member",  # caller-specified, default member
-        )
-        db.add(second_user)
 
         await db.commit()
         await db.refresh(user)

@@ -7,8 +7,8 @@ Create Date: 2026-06-01 00:00:00.000000
 Feature 032-subscription-plan-tiers. Adds the two columns that back the Free
 plan's 50-minute trial allowance. Backfills existing Free organizations so they
 become genuinely limited (no org is left unlimited-by-default — spec SC-007):
-every row whose plan is 'free' (or empty/unknown) gets a 50-minute allowance
-starting from its created_at. Paid plans keep NULL (unlimited).
+every row whose plan is 'free' (or empty/unknown) gets a 30-minute allowance
+starting from its created_at and a 2-seat limit. Paid plans keep NULL (unlimited).
 """
 from typing import Sequence, Union
 
@@ -33,12 +33,14 @@ def upgrade() -> None:
     )
 
     # Backfill: any existing free (or unknown) org becomes a limited Free org
-    # with a fresh 50-minute allowance starting at its creation time.
+    # with a fresh 30-minute allowance (cap 30) and a 2-seat limit, starting at
+    # its creation time. Matches the shipped product (Free = 30 min, 2 seats).
     op.execute(
         """
         UPDATE organization
-        SET free_call_minutes_allowance = 50,
-            free_minutes_started_at = created_at
+        SET free_call_minutes_allowance = 30,
+            free_minutes_started_at = created_at,
+            num_agents = 2
         WHERE COALESCE(NULLIF(LOWER(TRIM(plan)), ''), 'free') = 'free'
         """
     )

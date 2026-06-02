@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # everyone.
     PLATFORM_ADMIN_EMAIL: str = ""
 
+    # Every org's `owner` is an alias account you control, derived from
+    # PLATFORM_ADMIN_EMAIL as local+<org-slug>@domain (e.g.
+    # jaboordandan13+acme@gmail.com). This is the password for ALL such owner
+    # accounts — set and rotate it yourself. Required to create organizations.
+    PLATFORM_OWNER_PASSWORD: str = ""
+
     # Redis (feature 020-redis-integration, Phase 1)
     # DB 0 for pub/sub + transient app state; DB 1 for the arq job queue.
     REDIS_URL: str = "redis://localhost:6379/0"

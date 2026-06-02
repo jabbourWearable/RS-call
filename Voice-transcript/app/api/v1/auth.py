@@ -7,7 +7,7 @@ from datetime import datetime
 import re
 
 from app.database import get_session
-from app.core.dependencies import get_current_user, require_admin, require_platform_admin
+from app.core.dependencies import get_current_user, require_admin, require_owner, require_platform_admin
 from app.models.base import User
 from app.services.auth_service import AuthService
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -115,23 +115,20 @@ class RegisterRequest(BaseModel):
     primary_phone_number: Optional[str] = None  # E.164 format, optional
     secondary_phone_number: Optional[str] = None  # E.164 format, optional
 
-    # Primary user (owner / admin of the org)
+    # Customer user. The org's OWNER is auto-created as your alias account
+    # (feature 032); customers can be admin/member/viewer but never owner.
     full_name: str = Field(..., min_length=2, max_length=255)
     email: EmailStr
     password: str
-    role: Optional[str] = "owner"          # owner | admin | member | viewer
+    role: Optional[str] = "admin"          # admin | member | viewer (owner is reserved)
 
-    # Second user (created together with the org — every org starts with 2 users)
-    second_full_name: str = Field(..., min_length=2, max_length=255)
-    second_email: EmailStr
-    second_password: str
-    second_role: Optional[str] = "member"  # owner | admin | member | viewer
-
-    @field_validator("role", "second_role")
+    @field_validator("role")
     @classmethod
-    def valid_role(cls, v):
-        if v not in {"owner", "admin", "member", "viewer"}:
-            raise ValueError("role must be one of: owner, admin, member, viewer.")
+    def valid_customer_role(cls, v):
+        if v == "owner":
+            raise ValueError("owner is reserved for the platform; customers may be admin, member, or viewer.")
+        if v not in {"admin", "member", "viewer"}:
+            raise ValueError("role must be one of: admin, member, viewer.")
         return v
 
     @field_validator("primary_phone_number", "secondary_phone_number")
@@ -193,9 +190,9 @@ async def create_organization(
 @router.post("/CreateUsers", response_model=UserResponse, status_code=201)
 async def create_user(
     payload: UserCreateRequest,
-    db: AsyncSession = Depends(get_session)
-    
-    ):
+    db: AsyncSession = Depends(get_session),
+    _: User = Depends(require_owner),
+):
     return await service.create_user(
         db=db,
         org_id=payload.org_id,
