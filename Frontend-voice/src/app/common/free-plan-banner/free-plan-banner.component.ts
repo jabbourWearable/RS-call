@@ -31,6 +31,7 @@ export class FreePlanBannerComponent implements OnInit {
     readonly isFree = signal(false);
     readonly dismissed = signal(false);
     readonly minutesRemaining = signal<number | null>(null);
+    readonly minutesUsed = signal<number | null>(null);
     readonly minutesAllowance = signal<number | null>(null);
 
     readonly formOpen = signal(false);
@@ -58,6 +59,7 @@ export class FreePlanBannerComponent implements OnInit {
                 this.isFree.set(true);
                 this.orgName = s.org_name ?? '';
                 this.minutesRemaining.set(s.free_minutes_remaining ?? null);
+                this.minutesUsed.set(s.free_minutes_used ?? null);
                 this.minutesAllowance.set(s.free_call_minutes_allowance ?? null);
                 const user = this.auth.currentUser();
                 this.contactName = user?.full_name ?? '';

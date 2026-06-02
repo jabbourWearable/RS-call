@@ -556,7 +556,7 @@
     "FREE_LIMIT_REACHED_BODY": "You've used all 30 minutes of your free trial. Upgrade your plan or contact us to keep making calls.",
     "FREE_MINUTES_USED": "{{used}} of {{allowance}} trial minutes used",
     "FREE_BANNER_TEXT": "You're on the Free plan. Upgrade to unlock more agents, unlimited calls and AI.",
-    "FREE_BANNER_TEXT_MINUTES": "You're on the Free plan — {{remaining}} of {{allowance}} trial minutes left. Upgrade to keep going.",
+    "FREE_BANNER_TEXT_MINUTES": "You're on the Free plan — {{used}} of {{allowance}} trial minutes used. Upgrade to keep going.",
     "FREE_BANNER_CTA": "Request upgrade",
     "UPGRADE_FORM_TITLE": "Request an upgrade",
     "UPGRADE_FORM_ORG": "Organization",

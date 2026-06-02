@@ -5,7 +5,7 @@
             <i class="material-symbols-outlined text-primary-500 !text-[22px]">rocket_launch</i>
             <p class="text-sm text-black dark:text-white !mb-0">
                 @if (minutesAllowance() != null) {
-                    {{ 'BILLING.FREE_BANNER_TEXT_MINUTES' | translate: { remaining: minutesRemaining() ?? 0, allowance: minutesAllowance() } }}
+                    {{ 'BILLING.FREE_BANNER_TEXT_MINUTES' | translate: { used: minutesUsed() ?? 0, allowance: minutesAllowance() } }}
                 } @else {
                     {{ 'BILLING.FREE_BANNER_TEXT' | translate }}
                 }
