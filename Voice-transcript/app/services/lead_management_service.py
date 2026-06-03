@@ -17,7 +17,7 @@ from app.services.dashboard_service import (
 )
 
 # ── Statuses that are permanently out of queue ────────────────────────────────
-EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "אל תתקשר"}
+EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "פגישה", "אל תתקשר"}
 
 class LeadManagementService:  # Fixed spelling: Managment -> Management
 
@@ -148,7 +148,7 @@ class LeadManagementService:  # Fixed spelling: Managment -> Management
         follow_up_date: Optional[datetime],
         current_user: User,
     ) -> dict:
-        VALID_STATUSES = {"ממתין", "ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "אל תתקשר"}
+        VALID_STATUSES = {"ממתין", "ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"}
 
         if new_status not in VALID_STATUSES:
             raise HTTPException(status_code=400, detail=f"Invalid status '{new_status}'")

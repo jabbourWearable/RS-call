@@ -6,7 +6,7 @@ from uuid import UUID
 from datetime import datetime
 
 from app.database import get_session
-from app.core.dependencies import get_current_user, require_admin
+from app.core.dependencies import get_current_user
 from app.models.base import User
 from app.services.lead_management_service import LeadManagementService
 from app.services.lead_service import LeadService
@@ -22,9 +22,14 @@ class InitiateCallRequest(BaseModel):
 
 
 class UpdateLeadStatusRequest(BaseModel):
-    status: str                             
-    follow_up_date: Optional[datetime] = None  # required only when status = פולו אפ
-    comment: Optional[str] = None              # optional note about the status change
+    status: str
+    follow_up_date: Optional[datetime] = None   # required when status = פולו אפ
+    comment: Optional[str] = None               # optional note about the status change
+    meeting_at: Optional[datetime] = None        # required when status = פגישה
+    meeting_end_at: Optional[datetime] = None    # optional end time (must be after meeting_at)
+    meeting_location_type: Optional[str] = None  # online | location | none
+    meeting_location_text: Optional[str] = None  # required when type = location
+    meeting_agent_id: Optional[UUID] = None      # responsible agent (admins may assign others)
 
 
 class AddCommentRequest(BaseModel):
@@ -95,6 +100,11 @@ async def update_lead_status(
         follow_up_date=payload.follow_up_date,
         current_user=current_user,
         comment=payload.comment,
+        meeting_at=payload.meeting_at,
+        meeting_end_at=payload.meeting_end_at,
+        meeting_location_type=payload.meeting_location_type,
+        meeting_location_text=payload.meeting_location_text,
+        meeting_agent_id=payload.meeting_agent_id,
     )
 
 

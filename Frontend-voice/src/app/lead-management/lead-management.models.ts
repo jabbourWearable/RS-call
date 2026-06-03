@@ -67,6 +67,10 @@ export interface LeadManagementItem {
         options: string[];
     };
     follow_up_date: string | null;
+    meeting_at: string | null;
+    meeting_end_at: string | null;
+    meeting_location_type: string | null;
+    meeting_location_text: string | null;
     creation_note: string | null;
     tried_to_reach: number;
     sum_calls_performed: number;

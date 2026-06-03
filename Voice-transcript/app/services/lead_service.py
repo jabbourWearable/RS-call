@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import delete as sql_delete, update as sql_update, func, or_
+from sqlalchemy import delete as sql_delete, update as sql_update, func, or_, cast, Text, not_
 from typing import Optional, List, Dict, Tuple
 from uuid import UUID
 from datetime import datetime
@@ -15,6 +15,11 @@ from app.models.base import (
 )
 from app.services import dashboard_service
 from app.services.dashboard_service import invalidate_lm_for_lead, invalidate_lm_for_campaign
+from app.services.campaign_service import CampaignService
+
+# Roles allowed to assign a meeting's responsible agent to anyone in the org
+# (feature 034-scheduled-meeting-calendar, owner decisions D2/D3).
+ADMIN_ROLES = {"owner", "admin"}
 
 # Hard upper bound on rows returned by a single list response.
 # When the caller asks for "All" (all_mode=True), the server returns at most
@@ -167,7 +172,7 @@ class LeadService:
             select(CampaignSettings).where(CampaignSettings.campaign_id == campaign_id)
         )
         settings = settings_result.scalars().first()
-        status_options = ["ממתין", "ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "אל תתקשר"]
+        status_options = ["ממתין", "ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"]
         if settings and settings.campaign_status:
             status_options = settings.campaign_status.get("statuses", status_options)
 
@@ -275,7 +280,7 @@ class LeadService:
             select(CampaignSettings).where(CampaignSettings.campaign_id == campaign_id)
         )
         settings = settings_result.scalars().first()
-        status_options = ["ממתין", "ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "אל תתקשר"]
+        status_options = ["ממתין", "ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"]
         if settings and settings.campaign_status:
             status_options = settings.campaign_status.get("statuses", status_options)
 
@@ -321,12 +326,20 @@ class LeadService:
         page_size: int,
         all_mode: bool,
         q: Optional[str],
+        include_meetings: bool = False,
     ) -> Tuple[List[Lead], int, bool]:
         """Shared pagination/sort/count helper for both campaign-scoped and org-scoped lists.
 
         Canonical order: created_at DESC, lead_id ASC (deterministic tiebreaker).
         Cap: at most LIST_HARD_CAP rows returned per response (regardless of mode).
+        include_meetings=False excludes פגישה leads from the list (FR-006).
         """
+        if not include_meetings:
+            # Exclude leads whose status.current == "פגישה".
+            base_filter = base_filter & not_(
+                func.json_extract_path_text(Lead.status, "current") == "פגישה"
+            )
+
         # Total count of rows matching the scope + optional search filter,
         # independent of page/cap. See data-model.md INV-3.
         count_stmt = LeadService._apply_lead_search_filter(
@@ -396,6 +409,91 @@ class LeadService:
     # ── 5. UPDATE LEAD STATUS ────────────────────────────────────────────────
 
     @staticmethod
+    async def _resolve_meeting_agent(
+        db: AsyncSession,
+        current_user: User,
+        meeting_agent_id: Optional[UUID],
+        existing_agent_id: Optional[UUID] = None,
+    ) -> UUID:
+        """Resolve the responsible agent (Lead.meeting_scheduled_by) for a meeting.
+
+        - None or self → the current user (no permission check).
+        - equal to the meeting's existing agent → kept as-is. This is a no-op
+          re-assert that any caller may submit (e.g. an admin editing the time of a
+          meeting whose owner is now inactive, without changing the owner).
+        - someone else → only an admin/owner may assign; the target must be an
+          active user in the same org. See owner decisions D3.
+        """
+        if meeting_agent_id is None or meeting_agent_id == current_user.user_id:
+            return current_user.user_id
+
+        if existing_agent_id is not None and meeting_agent_id == existing_agent_id:
+            return meeting_agent_id
+
+        if current_user.role not in ADMIN_ROLES:
+            raise HTTPException(
+                status_code=403,
+                detail="Only an admin or owner can assign a meeting to another agent",
+            )
+
+        result = await db.execute(
+            select(User).where(
+                User.user_id == meeting_agent_id,
+                User.org_id == current_user.org_id,
+                User.is_active == True,  # noqa: E712
+            )
+        )
+        if not result.scalars().first():
+            raise HTTPException(
+                status_code=400,
+                detail="Assigned agent not found in your organization",
+            )
+        return meeting_agent_id
+
+    @staticmethod
+    def _validate_meeting_fields(
+        meeting_at: Optional[datetime],
+        meeting_end_at: Optional[datetime],
+        location_type: Optional[str],
+        location_text: Optional[str],
+    ) -> Tuple[datetime, Optional[datetime]]:
+        """Validate the meeting (פגישה) fields and return tz-naive datetimes.
+
+        - meeting_at required, tz-stripped, must be in the future.
+        - meeting_end_at optional, tz-stripped, must be after meeting_at.
+        - location_type in {online, location, none}; location_text required
+          when location_type == 'location'.
+        Raises HTTPException(400) on any violation.
+        """
+        VALID_LOCATION_TYPES = {"online", "location", "none"}
+
+        if not meeting_at:
+            raise HTTPException(status_code=400, detail="meeting_at is required for 'פגישה'")
+        if meeting_at.tzinfo is not None:
+            meeting_at = meeting_at.replace(tzinfo=None)
+        if meeting_at <= datetime.utcnow():
+            raise HTTPException(status_code=400, detail="Meeting date/time must be in the future")
+        if meeting_end_at is not None:
+            if meeting_end_at.tzinfo is not None:
+                meeting_end_at = meeting_end_at.replace(tzinfo=None)
+            if meeting_end_at <= meeting_at:
+                raise HTTPException(
+                    status_code=400,
+                    detail="meeting_end_at must be after meeting_at",
+                )
+        if not location_type or location_type not in VALID_LOCATION_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"meeting_location_type must be one of: {', '.join(VALID_LOCATION_TYPES)}"
+            )
+        if location_type == "location" and not location_text:
+            raise HTTPException(
+                status_code=400,
+                detail="meeting_location_text is required when meeting_location_type is 'location'"
+            )
+        return meeting_at, meeting_end_at
+
+    @staticmethod
     async def update_lead_status(
         db: AsyncSession,
         campaign_id: UUID,
@@ -404,9 +502,14 @@ class LeadService:
         follow_up_date: Optional[datetime],
         current_user: User,
         comment: Optional[str] = None,
+        meeting_at: Optional[datetime] = None,
+        meeting_end_at: Optional[datetime] = None,
+        meeting_location_type: Optional[str] = None,
+        meeting_location_text: Optional[str] = None,
+        meeting_agent_id: Optional[UUID] = None,
     ) -> dict:
 
-        VALID_STATUSES = {"ממתין", "ענה", "לא ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "אל תתקשר"}
+        VALID_STATUSES = {"ממתין", "ענה", "לא ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"}
 
         # 1. Basic Status Validation
         if new_status not in VALID_STATUSES:
@@ -416,21 +519,33 @@ class LeadService:
         if new_status == "פולו אפ":
             if not follow_up_date:
                 raise HTTPException(status_code=400, detail="follow_up_date is required for 'פולו אפ'")
-            
+
             # Fix: Ensure follow_up_date is offset-naive to match DB (strips timezone)
             if follow_up_date.tzinfo is not None:
                 follow_up_date = follow_up_date.replace(tzinfo=None)
-            
+
             # Validation: Date must be in the future
             if follow_up_date <= datetime.utcnow():
                 raise HTTPException(
-                    status_code=400, 
+                    status_code=400,
                     detail="Follow-up date must be in the future (תאריך פולו-אפ חייב להיות עתידי)"
                 )
         else:
             follow_up_date = None
 
-        # 3. Fetch Lead
+        # 3. Meeting Logic & Future Date Validation (פגישה)
+        meeting_agent_resolved: Optional[UUID] = None
+        if new_status == "פגישה":
+            meeting_at, meeting_end_at = LeadService._validate_meeting_fields(
+                meeting_at, meeting_end_at, meeting_location_type, meeting_location_text
+            )
+        else:
+            meeting_at = None
+            meeting_end_at = None
+            meeting_location_type = None
+            meeting_location_text = None
+
+        # 4. Fetch Lead
         result = await db.execute(
             select(Lead).where(
                 Lead.lead_id == lead_id,
@@ -444,14 +559,27 @@ class LeadService:
 
         old_status = lead.status.get("current", "") if lead.status else ""
 
-        # 4. Update
+        # Resolve the responsible agent now that the lead's current owner is known
+        # (D2/D3). Re-asserting the existing agent is a no-op allowed for any caller,
+        # so editing a meeting whose owner is now inactive does not fail.
+        if new_status == "פגישה":
+            meeting_agent_resolved = await LeadService._resolve_meeting_agent(
+                db, current_user, meeting_agent_id, existing_agent_id=lead.meeting_scheduled_by
+            )
+
+        # 5. Update
         lead.status = {
             "current": new_status,
             "options": list(VALID_STATUSES)
         }
         lead.follow_up_date = follow_up_date
+        lead.meeting_at = meeting_at
+        lead.meeting_end_at = meeting_end_at
+        lead.meeting_location_type = meeting_location_type
+        lead.meeting_location_text = meeting_location_text
+        lead.meeting_scheduled_by = meeting_agent_resolved if new_status == "פגישה" else None
 
-        # 5. Auto-log status change to LeadStatusHistory
+        # 6. Auto-log status change to LeadStatusHistory
         history = LeadStatusHistory(
             lead_id=lead.lead_id,
             org_id=lead.org_id,
@@ -478,7 +606,92 @@ class LeadService:
             "old_status": old_status,
             "new_status": new_status,
             "follow_up_date": lead.follow_up_date,
+            "meeting_at": lead.meeting_at,
+            "meeting_end_at": lead.meeting_end_at,
+            "meeting_location_type": lead.meeting_location_type,
+            "meeting_location_text": lead.meeting_location_text,
             "updated_at": datetime.utcnow(),
+        }
+
+    # ── 5b. CREATE EXTERNAL MEETING ──────────────────────────────────────────
+
+    @staticmethod
+    async def create_external_meeting(
+        db: AsyncSession,
+        current_user: User,
+        name: str,
+        phone_number: str,
+        meeting_at: Optional[datetime],
+        meeting_end_at: Optional[datetime],
+        meeting_location_type: Optional[str],
+        meeting_location_text: Optional[str],
+        meeting_agent_id: Optional[UUID] = None,
+    ) -> dict:
+        """Create an external (no-campaign) meeting (feature 034, owner decision D4).
+
+        Stored as a Lead in the per-org hidden Campaign(is_external=True), in פגישה
+        status, reusing all the existing meeting machinery.
+        """
+        VALID_STATUSES = {"ממתין", "ענה", "לא ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"}
+
+        # Resolve the responsible agent (same permission rules as update_lead_status).
+        agent_id = await LeadService._resolve_meeting_agent(db, current_user, meeting_agent_id)
+
+        # Validate meeting fields (tz-strip + future + end-after-start + location).
+        meeting_at, meeting_end_at = LeadService._validate_meeting_fields(
+            meeting_at, meeting_end_at, meeting_location_type, meeting_location_text
+        )
+
+        # Require name + phone.
+        if not name or not name.strip() or not phone_number or not phone_number.strip():
+            raise HTTPException(status_code=400, detail="name and phone_number are required")
+
+        normalized = normalize_israeli_phone(phone_number)
+        if not normalized:
+            raise HTTPException(status_code=400, detail="Invalid phone number")
+
+        # Reserved hidden bucket campaign for external meetings.
+        campaign = await CampaignService.get_or_create_external_campaign(db, current_user)
+
+        lead = Lead(
+            org_id=current_user.org_id,
+            campaign_id=campaign.campaign_id,
+            campaign_name=campaign.name,
+            created_by=current_user.user_id,
+            phone_number=normalized,
+            name=name.strip(),
+            status={"current": "פגישה", "options": list(VALID_STATUSES)},
+            meeting_at=meeting_at,
+            meeting_end_at=meeting_end_at,
+            meeting_location_type=meeting_location_type,
+            meeting_location_text=meeting_location_text,
+            meeting_scheduled_by=agent_id,
+        )
+        db.add(lead)
+        try:
+            await db.commit()
+            await db.refresh(lead)
+        except Exception as e:
+            await db.rollback()
+            raise HTTPException(status_code=500, detail=f"Database error: {str(e)}")
+
+        # Best-effort cache invalidation (same caches update_lead_status touches).
+        try:
+            await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign.campaign_id)
+            await invalidate_lm_for_campaign(current_user.org_id, campaign.campaign_id)
+        except Exception:
+            pass
+
+        return {
+            "lead_id": str(lead.lead_id),
+            "campaign_id": str(lead.campaign_id),
+            "name": lead.name,
+            "phone_number": lead.phone_number,
+            "meeting_at": lead.meeting_at.isoformat() if lead.meeting_at else None,
+            "meeting_end_at": lead.meeting_end_at.isoformat() if lead.meeting_end_at else None,
+            "meeting_location_type": lead.meeting_location_type,
+            "meeting_location_text": lead.meeting_location_text,
+            "meeting_scheduled_by": str(lead.meeting_scheduled_by) if lead.meeting_scheduled_by else None,
         }
 
     # ── 6. DELETE LEAD ───────────────────────────────────────────────────────
@@ -581,7 +794,12 @@ class LeadService:
 
         # ── Update status if provided ─────────────────────────────
         if status is not None:
-            VALID_STATUSES = {"ממתין", "ענה", "לא ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "אל תתקשר"}
+            if status == "פגישה":
+                raise HTTPException(
+                    status_code=400,
+                    detail="Use the status endpoint (PATCH /lead_management/.../status) to schedule a meeting"
+                )
+            VALID_STATUSES = {"ממתין", "ענה", "לא ענה", "לא רלוונטי", "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"}
             if status not in VALID_STATUSES:
                 raise HTTPException(status_code=400, detail=f"Invalid status '{status}'")
             lead.status = {"current": status, "options": list(VALID_STATUSES)}

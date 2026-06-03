@@ -1,0 +1,45 @@
+:host {
+    display: block;
+}
+
+/* Past events — dimmed */
+.cal-event-past {
+    opacity: 0.45;
+}
+
+/* Time slot label column */
+.cal-time-label {
+    font-size: 11px;
+    color: #9ca3af;
+    white-space: nowrap;
+    vertical-align: top;
+    padding-top: 2px;
+    padding-right: 6px;
+    width: 44px;
+}
+
+/* Invisible overlay that covers the entire cell for click-to-add */
+.cal-cell-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    cursor: pointer;
+}
+
+/* Event chips sit above the overlay */
+.cal-event {
+    position: relative;
+    z-index: 10;
+}
+
+/* Week/Day time-grid events: absolutely positioned so the block spans its
+   actual start→end duration (top + height computed from the meeting times).
+   Sits above the click overlay (z-0) and overflows down across lower rows. */
+.cal-event-block {
+    position: absolute;
+    z-index: 20;
+    line-height: 1.2;
+    box-sizing: border-box;
+    /* thin separator so overlapping (side-by-side) blocks read as distinct */
+    border: 1px solid rgba(255, 255, 255, 0.35);
+}

@@ -148,6 +148,7 @@ class Campaign(SQLModel, table=True):
     name: str
     description: Optional[str] = None
     status: str = Field(default="active")
+    is_external: bool = Field(default=False, nullable=False)
 
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
@@ -185,7 +186,7 @@ class CampaignSettings(SQLModel, table=True):
         default={
             "statuses": [
                 "ממתין", "ענה", "לא רלוונטי",
-                "עסקה נסגרה", "פולו אפ", "אל תתקשר"
+                "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"
             ]
         },
         sa_column=Column(HebrewJSON)
@@ -231,12 +232,18 @@ class Lead(SQLModel, table=True):
 
     follow_up_date: Optional[datetime] = None
 
+    meeting_at: Optional[datetime] = None
+    meeting_end_at: Optional[datetime] = None
+    meeting_location_type: Optional[str] = Field(default=None, max_length=16)
+    meeting_location_text: Optional[str] = Field(default=None, max_length=512)
+    meeting_scheduled_by: Optional[UUID] = Field(default=None, foreign_key="user.user_id")
+
     status: Optional[Dict[str, Any]] = Field(
         default={
             "current": "ממתין",
             "options": [
                 "ממתין", "ענה", "לא ענה", "לא רלוונטי",
-                "עסקה נסגרה", "פולו אפ", "אל תתקשר"
+                "עסקה נסגרה", "פולו אפ", "פגישה", "אל תתקשר"
             ]
         },
         sa_column=Column(HebrewJSON)

@@ -41,6 +41,22 @@ def _roll_lock_key(org_id, campaign_id) -> str:
     return f"roll:lock:{org_id}:{campaign_id}"
 
 
+def _roll_status_key(org_id, campaign_id) -> str:
+    return f"roll:status:{org_id}:{campaign_id}"
+
+
+async def invalidate_roll_status(org_id, campaign_id) -> None:
+    """Drop the cached roll-status so the next poll reads fresh DB state.
+
+    Must be called AFTER the commit that changes roll state (advance, pause,
+    start, stop) — otherwise the frontend's immediate call-end poll keeps
+    reading the stale 2s-TTL entry and the on-screen lead lags behind the
+    audio. Best-effort; a failed DEL just falls back to TTL expiry.
+    """
+    from app.core import cache as cache_helper
+    await cache_helper.invalidate(_roll_status_key(org_id, campaign_id))
+
+
 def _record_lock_failure(org_id: UUID, campaign_id: UUID) -> None:
     _RECENT_LOCK_FAILURES[(org_id, campaign_id)] = time.monotonic()
 
@@ -120,6 +136,7 @@ class RollService:
         )
 
         await db.commit()
+        await invalidate_roll_status(current_user.org_id, campaign_id)
 
         print(f"🎯 Roll started for campaign {campaign_id}")
         print(f"📞 First call: {next_lead.name} ({next_lead.phone_number})")
@@ -158,6 +175,7 @@ class RollService:
         settings_obj.roll_paused = False
         settings_obj.roll_paused_at = None
         await db.commit()
+        await invalidate_roll_status(current_user.org_id, campaign_id)
 
         print(f"🛑 Roll stopped for campaign {campaign_id}")
 
@@ -179,7 +197,7 @@ class RollService:
         # 2-second staleness window — shorter than the 9-second poll cadence.
         from app.core import cache as cache_helper
 
-        cache_key = f"roll:status:{current_user.org_id}:{campaign_id}"
+        cache_key = _roll_status_key(current_user.org_id, campaign_id)
 
         async def _load() -> dict:
             return await RollService._get_roll_status_uncached(db, campaign_id, current_user)
@@ -256,7 +274,7 @@ class RollService:
                     "call_status": current_call.status,
                 }
 
-        EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "אל תתקשר"}
+        EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "פגישה", "אל תתקשר"}
         leads_result = await db.execute(
             select(Lead).where(
                 Lead.campaign_id == campaign_id,
@@ -330,7 +348,7 @@ class RollService:
             print(f"🛑 Roll stopped for campaign {campaign_id}")
             return
 
-        await RollService.pause_roll(db=db, campaign_id=campaign_id)
+        await RollService.pause_roll(db=db, campaign_id=campaign_id, org_id=call.org_id)
 
     # ── PAUSE ROLL (set paused flag, wait for agent to proceed) ──────────────
 
@@ -338,11 +356,17 @@ class RollService:
     async def pause_roll(
         db: AsyncSession,
         campaign_id: UUID,
+        org_id: Optional[UUID] = None,
     ) -> None:
         settings_obj = await RollService._get_settings(db, campaign_id)
         settings_obj.roll_paused = True
         settings_obj.roll_paused_at = datetime.utcnow()
         await db.commit()
+        # Drop the cached roll-status so the answered-call status gate appears
+        # on the very next poll instead of up to 2s later (org_id is known at
+        # every caller — webhook / continue_roll both carry call.org_id).
+        if org_id is not None:
+            await invalidate_roll_status(org_id, campaign_id)
         print(f"⏸ Roll paused for campaign {campaign_id} — awaiting agent status update")
 
     # ── PROCEED ROLL (agent confirmed status; fire next call) ─────────────────
@@ -362,6 +386,7 @@ class RollService:
         settings_obj.roll_paused = False
         settings_obj.roll_paused_at = None
         await db.commit()
+        await invalidate_roll_status(current_user.org_id, campaign_id)
 
         await RollService._advance_roll(db=db, campaign_id=campaign_id, current_user=current_user)
 
@@ -455,6 +480,9 @@ class RollService:
             print(f"✅ Roll completed for campaign {campaign_id} — no more leads")
             settings_obj.roll_active = False
             await db.commit()
+            # Roll just went inactive — drop the cached status so the frontend
+            # sees roll_active=false on its next poll and tears down promptly.
+            await invalidate_roll_status(current_user.org_id, campaign_id)
             return
 
         await RollService._fire_call(
@@ -473,6 +501,11 @@ class RollService:
         from app.services.dashboard_service import invalidate_lm_for_campaign
         await dashboard_service.invalidate_for_org_data(current_user.org_id, campaign_id)
         await invalidate_lm_for_campaign(current_user.org_id, campaign_id)
+        # Drop the cached roll-status LAST (after commit) so the frontend's
+        # immediate call-end poll reads the just-fired next lead instead of the
+        # stale 2s-TTL entry — this is the primary fix for the UI lagging behind
+        # the audio on auto-advance.
+        await invalidate_roll_status(current_user.org_id, campaign_id)
         print(f"📞 Roll next call: {next_lead.name} ({next_lead.phone_number})")
 
     # ── HANDLE NO-ANSWER (auto-advance without agent confirmation) ────────────
@@ -598,7 +631,7 @@ class RollService:
         exclude_lead_id: Optional[UUID] = None,
     ) -> Optional[Lead]:
 
-        EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "אל תתקשר"}
+        EXCLUDED_STATUSES = {"לא רלוונטי", "עסקה נסגרה", "פגישה", "אל תתקשר"}
 
         result = await db.execute(
             select(Lead).where(

@@ -32,6 +32,7 @@ DEFAULT_STATUS_OPTIONS = {
         "לא רלוונטי",   # not relevant
         "עסקה נסגרה",   # closed deal
         "פולו אפ",      # follow up
+        "פגישה",        # meeting (scheduled-meeting calendar — feature 034)
         "אל תתקשר"      # do not call
     ]
 }
@@ -91,13 +92,63 @@ class CampaignService:
         )
         return result.scalars().first()
 
+    # ── GET OR CREATE EXTERNAL-MEETINGS BUCKET ───────────────────────────────
+
+    @staticmethod
+    async def get_or_create_external_campaign(db: AsyncSession, current_user: User) -> Campaign:
+        """Return the per-org hidden campaign that holds external (no-campaign)
+        meetings, creating it (and its CampaignSettings row) on first use.
+
+        Flagged is_external=True so it is excluded from list_campaigns
+        (feature 034, owner decision D4). Mirrors create_campaign so no
+        NOT-NULL / relationship invariants break.
+        """
+        result = await db.execute(
+            select(Campaign)
+            .where(
+                Campaign.org_id == current_user.org_id,
+                Campaign.is_external == True,  # noqa: E712
+            )
+            .limit(1)
+        )
+        existing = result.scalars().first()
+        if existing:
+            return existing
+
+        campaign = Campaign(
+            org_id=current_user.org_id,
+            created_by=current_user.user_id,
+            name="External Meetings",
+            description="Auto-created bucket for external (no-campaign) meetings",
+            status="active",
+            is_external=True,
+        )
+        db.add(campaign)
+        await db.flush()        # get campaign_id before creating settings
+
+        # Mirror create_campaign: every campaign owns a CampaignSettings row.
+        settings = CampaignSettings(
+            campaign_id=campaign.campaign_id,
+            max_calls_to_unanswered_lead=3,
+            campaign_status=DEFAULT_STATUS_OPTIONS,
+        )
+        db.add(settings)
+        await db.commit()
+        await db.refresh(campaign)
+        return campaign
+
     # ── LIST CAMPAIGNS ────────────────────────────────────────────────────────
 
     @staticmethod
     async def list_campaigns(db: AsyncSession, current_user: User):
+        # Exclude the reserved external-meetings bucket (is_external=True) so it
+        # never appears in the dropdown/list (feature 034, owner decision D4).
         result = await db.execute(
             select(Campaign)
-            .where(Campaign.org_id == current_user.org_id)
+            .where(
+                Campaign.org_id == current_user.org_id,
+                Campaign.is_external == False,  # noqa: E712
+            )
             .options(selectinload(Campaign.settings))
             .order_by(Campaign.created_at.desc())
         )

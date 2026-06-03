@@ -27,6 +27,7 @@ import { PrivacyPolicyComponent } from './settings/privacy-policy/privacy-policy
 import { TermsConditionsComponent } from './settings/terms-conditions/terms-conditions.component';
 import { authGuard } from './guards/auth.guard';
 import { adminGuard } from './guards/admin.guard';
+import { ScheduledMeetingsComponent } from './scheduled-meetings/scheduled-meetings.component';
 
 
 export const routes: Routes = [
@@ -42,6 +43,7 @@ export const routes: Routes = [
             {path: 'campaigns', component: CampaignsComponent},
             {path: 'campaigns/:id/overview', component: CampaignOverviewComponent},
             {path: 'lead-management', component: LeadManagementComponent},
+            {path: 'scheduled-meetings', component: ScheduledMeetingsComponent},
             {
                 path: 'app-settings',
                 component: AppSettingsComponent,

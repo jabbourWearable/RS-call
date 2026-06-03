@@ -218,6 +218,87 @@
                     </div>
                 }
 
+                @if (isMeeting) {
+                    <!-- Meeting date -->
+                    <div class="mb-[10px]">
+                        <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-[6px]">
+                            {{ 'LEAD_MANAGEMENT.MEETING_DATE' | translate }}
+                        </label>
+                        <div class="relative group">
+                            <i class="material-symbols-outlined !text-[16px] absolute ltr:left-[10px] rtl:right-[10px] top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-[1]">calendar_today</i>
+                            <input
+                                type="date"
+                                [(ngModel)]="meetingDate"
+                                (ngModelChange)="markDirty()"
+                                name="meetingDate"
+                                class="w-full h-[44px] rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#15203c] ltr:pl-[32px] rtl:pr-[32px] ltr:pr-[10px] rtl:pl-[10px] outline-0 transition-all focus:border-primary-500 cursor-pointer hover:border-primary-300 dark:hover:border-primary-600"
+                            >
+                        </div>
+                    </div>
+                    <!-- Meeting start + end time -->
+                    <div class="grid grid-cols-2 gap-[8px] mb-[10px]">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-[6px]">
+                                {{ 'LEAD_MANAGEMENT.MEETING_START_TIME' | translate }}
+                            </label>
+                            <div class="relative group">
+                                <i class="material-symbols-outlined !text-[16px] absolute ltr:left-[10px] rtl:right-[10px] top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-[1]">schedule</i>
+                                <input
+                                    type="time"
+                                    [(ngModel)]="meetingTime"
+                                    (ngModelChange)="markDirty()"
+                                    name="meetingTime"
+                                    class="w-full h-[44px] rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#15203c] ltr:pl-[32px] rtl:pr-[32px] ltr:pr-[10px] rtl:pl-[10px] outline-0 transition-all focus:border-primary-500 cursor-pointer hover:border-primary-300 dark:hover:border-primary-600"
+                                >
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-[6px]">
+                                {{ 'LEAD_MANAGEMENT.MEETING_END_TIME' | translate }}
+                            </label>
+                            <div class="relative group">
+                                <i class="material-symbols-outlined !text-[16px] absolute ltr:left-[10px] rtl:right-[10px] top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-[1]">schedule</i>
+                                <input
+                                    type="time"
+                                    [(ngModel)]="meetingEndTime"
+                                    (ngModelChange)="markDirty()"
+                                    name="meetingEndTime"
+                                    class="w-full h-[44px] rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#15203c] ltr:pl-[32px] rtl:pr-[32px] ltr:pr-[10px] rtl:pl-[10px] outline-0 transition-all focus:border-primary-500 cursor-pointer hover:border-primary-300 dark:hover:border-primary-600"
+                                >
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Meeting location type -->
+                    <div class="mb-[10px]">
+                        <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-[6px]">
+                            {{ 'LEAD_MANAGEMENT.MEETING_WHERE' | translate }}
+                        </label>
+                        <select
+                            [(ngModel)]="meetingLocationType"
+                            (ngModelChange)="markDirty()"
+                            name="meetingLocationType"
+                            class="w-full h-[40px] rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#15203c] px-[12px] outline-0 cursor-pointer transition-all focus:border-primary-500"
+                        >
+                            <option value="online">{{ 'LEAD_MANAGEMENT.WHERE_ONLINE' | translate }}</option>
+                            <option value="location">{{ 'LEAD_MANAGEMENT.WHERE_LOCATION' | translate }}</option>
+                            <option value="none">{{ 'LEAD_MANAGEMENT.WHERE_NONE' | translate }}</option>
+                        </select>
+                    </div>
+                    @if (meetingLocationType === 'location') {
+                        <!-- Physical location text -->
+                        <div class="mb-[10px]">
+                            <input
+                                type="text"
+                                [(ngModel)]="meetingLocationText"
+                                (ngModelChange)="markDirty()"
+                                name="meetingLocationText"
+                                [placeholder]="'LEAD_MANAGEMENT.MEETING_LOCATION_PLACEHOLDER' | translate"
+                                class="w-full h-[40px] rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#15203c] px-[12px] outline-0 transition-all focus:border-primary-500"
+                            >
+                        </div>
+                    }
+                }
+
                 <!-- Representative -->
                 <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-[6px]">
                     {{ 'LEAD_MANAGEMENT.REPRESENTATIVE' | translate }}
@@ -259,12 +340,20 @@
                 </div>
             }
 
+            <!-- Meeting validation / API error -->
+            @if (meetingValidationError) {
+                <p class="text-xs text-red-500 mt-[8px] mb-[4px]">{{ meetingValidationError | translate }}</p>
+            }
+            @if (statusSaveError && !meetingValidationError) {
+                <p class="text-xs text-red-500 mt-[8px] mb-[4px]">{{ statusSaveError }}</p>
+            }
+
             <!-- Save Settings Button -->
             <div class="mt-[8px]">
                 <button
                     type="button"
                     (click)="saveSettings()"
-                    [disabled]="(!hasUnsavedChanges && !statusGateActive) || isSaving"
+                    [disabled]="(!hasUnsavedChanges && !statusGateActive) || isSaving || !!meetingValidationError"
                     class="w-full h-[44px] rounded-md font-medium text-sm flex items-center justify-center gap-[6px] transition-all"
                     [class.bg-primary-500]="(hasUnsavedChanges || statusGateActive) && !isSaving"
                     [class.hover:bg-primary-600]="(hasUnsavedChanges || statusGateActive) && !isSaving"
