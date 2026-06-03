@@ -1,0 +1,276 @@
+<div class="bg-white dark:bg-[#0c1427] rounded-[12px] p-[20px] mb-[20px]">
+
+    <!-- ── Calendar Header ─────────────────────────────────────────────────── -->
+    <div class="flex items-center justify-between mb-[16px] gap-[10px] flex-wrap">
+
+        <!-- Period label -->
+        <span class="text-base font-semibold text-black dark:text-white min-w-[160px]">
+            {{ currentPeriodLabel }}
+        </span>
+
+        <!-- View toggle button group -->
+        <div class="flex rounded-md border border-gray-200 dark:border-gray-700 overflow-hidden text-sm">
+            <button
+                (click)="switchToView('month')"
+                class="px-[12px] py-[5px] transition-colors"
+                [class.bg-primary-500]="currentView === 'month'"
+                [class.text-white]="currentView === 'month'"
+                [class.bg-white]="currentView !== 'month'"
+                [class.dark:bg-gray-800]="currentView !== 'month'"
+                [class.text-gray-600]="currentView !== 'month'"
+                [class.dark:text-gray-300]="currentView !== 'month'"
+            >{{ 'SCHEDULED_MEETINGS.VIEW_MONTH' | translate }}</button>
+            <button
+                (click)="switchToView('week')"
+                class="px-[12px] py-[5px] border-s border-e border-gray-200 dark:border-gray-700 transition-colors"
+                [class.bg-primary-500]="currentView === 'week'"
+                [class.text-white]="currentView === 'week'"
+                [class.bg-white]="currentView !== 'week'"
+                [class.dark:bg-gray-800]="currentView !== 'week'"
+                [class.text-gray-600]="currentView !== 'week'"
+                [class.dark:text-gray-300]="currentView !== 'week'"
+            >{{ 'SCHEDULED_MEETINGS.VIEW_WEEK' | translate }}</button>
+            <button
+                (click)="switchToView('day')"
+                class="px-[12px] py-[5px] transition-colors"
+                [class.bg-primary-500]="currentView === 'day'"
+                [class.text-white]="currentView === 'day'"
+                [class.bg-white]="currentView !== 'day'"
+                [class.dark:bg-gray-800]="currentView !== 'day'"
+                [class.text-gray-600]="currentView !== 'day'"
+                [class.dark:text-gray-300]="currentView !== 'day'"
+            >{{ 'SCHEDULED_MEETINGS.VIEW_DAY' | translate }}</button>
+        </div>
+
+        <!-- Nav controls + actions -->
+        <div class="flex items-center gap-[6px]">
+            <!-- Prev -->
+            <button
+                (click)="previous()"
+                class="w-[30px] h-[30px] flex items-center justify-center rounded-md border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                [title]="'SCHEDULED_MEETINGS.PREV' | translate"
+            >
+                <i class="material-symbols-outlined !text-[18px]">chevron_left</i>
+            </button>
+
+            <!-- Today -->
+            <button
+                (click)="viewToday()"
+                class="text-sm px-[10px] py-[4px] rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+            >{{ 'SCHEDULED_MEETINGS.TODAY' | translate }}</button>
+
+            <!-- Next -->
+            <button
+                (click)="next()"
+                class="w-[30px] h-[30px] flex items-center justify-center rounded-md border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                [title]="'SCHEDULED_MEETINGS.NEXT' | translate"
+            >
+                <i class="material-symbols-outlined !text-[18px]">chevron_right</i>
+            </button>
+
+            <!-- Add Meeting -->
+            <button
+                (click)="openAddForm()"
+                class="text-sm px-[14px] py-[6px] rounded-md bg-primary-500 text-white hover:bg-primary-600 transition-all"
+            >
+                {{ 'SCHEDULED_MEETINGS.ADD_MEETING' | translate }}
+            </button>
+
+            <!-- All / Mine toggle (admin only) -->
+            @if (isAdmin) {
+                <button
+                    (click)="toggleMineFilter()"
+                    class="text-sm px-[12px] py-[5px] rounded-md border transition-all"
+                    [class.border-primary-500]="mineOnly"
+                    [class.text-primary-500]="mineOnly"
+                    [class.border-gray-200]="!mineOnly"
+                    [class.dark:border-gray-600]="!mineOnly"
+                    [class.text-gray-500]="!mineOnly"
+                >
+                    {{ (mineOnly ? 'SCHEDULED_MEETINGS.ALL_MEETINGS' : 'SCHEDULED_MEETINGS.MY_MEETINGS') | translate }}
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- ── Loading state ───────────────────────────────────────────────────── -->
+    @if (isLoading()) {
+        <div class="flex justify-center items-center h-[200px] text-gray-400">
+            <i class="material-symbols-outlined animate-spin !text-[32px]">progress_activity</i>
+        </div>
+    } @else {
+
+            <!-- ── Month view ──────────────────────────────────────────────── -->
+            @if (currentView === 'month') {
+                <table class="table-fixed w-full border-collapse">
+                    <thead>
+                        <tr>
+                            @for (day of weekDays; track $index) {
+                                <th class="text-end text-[11px] font-medium text-gray-400 dark:text-gray-500 pb-[6px] border-b border-gray-200 dark:border-gray-700 px-[6px]">
+                                    {{ day }}
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (week of weeks; track $index) {
+                            <tr>
+                                @for (date of week; track $index) {
+                                    <td
+                                        class="border-e border-b border-gray-200 dark:border-gray-700 relative h-[120px] align-top p-[4px]"
+                                        [class.bg-blue-50]="isToday(date)"
+                                        [class.dark:bg-blue-950]="isToday(date)"
+                                        [class.opacity-40]="!isCurrentMonth(date)"
+                                    >
+                                        <!-- Click overlay -->
+                                        <div
+                                            class="cal-cell-overlay"
+                                            (click)="onDateClick(date)"
+                                        ></div>
+
+                                        <!-- Date number -->
+                                        <div class="text-end text-[13px] font-light text-gray-500 dark:text-gray-400 relative z-10 pe-[2px]"
+                                             [class.font-semibold]="isToday(date)"
+                                             [class.text-primary-600]="isToday(date)">
+                                            {{ date.getDate() }}
+                                        </div>
+
+                                        <!-- Events -->
+                                        @for (event of getEventsForDate(date); track event.lead_id) {
+                                            <div
+                                                class="cal-event text-white text-[11px] rounded-[4px] px-[6px] py-[2px] mb-[2px] cursor-pointer truncate"
+                                                [class.cal-event-past]="isPastEvent(event)"
+                                                [style.background]="MEETING_COLORS[event.meeting_location_type]"
+                                                (click)="onEventClick(event, $event)"
+                                            >
+                                                <span class="truncate">@if (hasConflict(event)) {<i class="material-symbols-outlined !text-[12px] align-text-bottom me-[2px]" [title]="'SCHEDULED_MEETINGS.CONFLICT_WARNING' | translate">warning</i>}<span class="font-semibold opacity-95 me-[4px]">{{ formatEventTime(event) }}</span>{{ event.name || event.phone_number || event.lead_id.slice(0, 8) }}</span>
+                                            </div>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <!-- ── Week view ───────────────────────────────────────────────── -->
+            @if (currentView === 'week') {
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse">
+                        <thead>
+                            <tr>
+                                <th class="w-[44px]"></th>
+                                @for (day of weekDays; track $index) {
+                                    <th class="text-center text-[11px] font-medium text-gray-400 dark:text-gray-500 pb-[6px] border-b border-gray-200 dark:border-gray-700 px-[4px]"
+                                        [class.text-primary-600]="isToday(monthDays[$index])">
+                                        {{ day }} {{ monthDays[$index].getDate() }}
+                                    </th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (slot of timeSlots; track $index) {
+                                <tr>
+                                    <td class="cal-time-label">{{ slot }}</td>
+                                    @for (day of weekDays; track $index) {
+                                        <td class="relative border-e border-b border-gray-200 dark:border-gray-700 h-[50px] p-[2px]">
+                                            <!-- Click overlay -->
+                                            <div
+                                                class="cal-cell-overlay"
+                                                (click)="onDateClick(monthDays[$index], slot)"
+                                            ></div>
+                                            <!-- Events -->
+                                            @for (event of getEventsForDateTime(monthDays[$index], slot); track event.lead_id) {
+                                                <div
+                                                    class="cal-event-block text-white text-[11px] rounded-[4px] px-[6px] py-[2px] cursor-pointer overflow-hidden flex flex-col"
+                                                    [class.cal-event-past]="isPastEvent(event)"
+                                                    [style.background]="MEETING_COLORS[event.meeting_location_type]"
+                                                    [style.top.px]="getEventTopPx(event)"
+                                                    [style.height.px]="getEventHeightPx(event)"
+                                                    [style.left]="getColLeft(event)"
+                                                    [style.width]="getColWidth(event)"
+                                                    (click)="onEventClick(event, $event)"
+                                                >
+                                                    <span class="truncate">@if (hasConflict(event)) {<i class="material-symbols-outlined !text-[12px] align-text-bottom me-[2px]" [title]="'SCHEDULED_MEETINGS.CONFLICT_WARNING' | translate">warning</i>}<span class="font-semibold opacity-95 me-[4px]">{{ formatEventTime(event) }}</span>{{ event.name || event.phone_number || event.lead_id.slice(0, 8) }}</span>
+                                                    @if (event.scheduled_by_name) {
+                                                        <span class="text-[10px] leading-tight opacity-80 truncate">{{ event.scheduled_by_name }}</span>
+                                                    }
+                                                    @if (event.is_external) {
+                                                        <span class="text-[10px] leading-tight opacity-80 truncate">{{ 'SCHEDULED_MEETINGS.EXTERNAL_BADGE' | translate }}</span>
+                                                    } @else if (event.campaign_name) {
+                                                        <span class="text-[10px] leading-tight opacity-80 truncate">{{ event.campaign_name }}</span>
+                                                    }
+                                                </div>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <!-- ── Day view ────────────────────────────────────────────────── -->
+            @if (currentView === 'day') {
+                <table class="w-full border-collapse">
+                    <tbody>
+                        @for (slot of timeSlots; track $index) {
+                            <tr>
+                                <td class="cal-time-label">{{ slot }}</td>
+                                <td class="relative border-b border-gray-200 dark:border-gray-700 h-[50px] p-[2px]">
+                                    <!-- Click overlay -->
+                                    <div
+                                        class="cal-cell-overlay"
+                                        (click)="onDateClick(monthDays[0], slot)"
+                                    ></div>
+                                    <!-- Events -->
+                                    @for (event of getEventsForDateTime(monthDays[0], slot); track event.lead_id) {
+                                        <div
+                                            class="cal-event-block text-white text-[11px] rounded-[4px] px-[6px] py-[2px] cursor-pointer overflow-hidden flex flex-col"
+                                            [class.cal-event-past]="isPastEvent(event)"
+                                            [style.background]="MEETING_COLORS[event.meeting_location_type]"
+                                            [style.top.px]="getEventTopPx(event)"
+                                            [style.height.px]="getEventHeightPx(event)"
+                                            [style.left]="getColLeft(event)"
+                                            [style.width]="getColWidth(event)"
+                                            (click)="onEventClick(event, $event)"
+                                        >
+                                            <span class="truncate">@if (hasConflict(event)) {<i class="material-symbols-outlined !text-[12px] align-text-bottom me-[2px]" [title]="'SCHEDULED_MEETINGS.CONFLICT_WARNING' | translate">warning</i>}<span class="font-semibold opacity-95 me-[4px]">{{ formatEventTime(event) }}</span>{{ event.name || event.phone_number || event.lead_id.slice(0, 8) }}</span>
+                                            @if (event.scheduled_by_name) {
+                                                <span class="text-[10px] leading-tight opacity-80 truncate">{{ event.scheduled_by_name }}</span>
+                                            }
+                                            @if (event.is_external) {
+                                                <span class="text-[10px] leading-tight opacity-80 truncate">{{ 'SCHEDULED_MEETINGS.EXTERNAL_BADGE' | translate }}</span>
+                                            } @else if (event.campaign_name) {
+                                                <span class="text-[10px] leading-tight opacity-80 truncate">{{ event.campaign_name }}</span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+        <!-- Truncation warning -->
+        @if (truncated()) {
+            <p class="text-xs text-amber-600 mt-[8px]">{{ 'SCHEDULED_MEETINGS.TRUNCATED_WARNING' | translate }}</p>
+        }
+    }
+</div>
+
+<!-- ── Meeting form modal ──────────────────────────────────────────────────── -->
+@if (showForm()) {
+    <app-meeting-form
+        [mode]="formMode()"
+        [meeting]="selectedMeeting()"
+        [prefillDate]="prefillDate()"
+        [prefillTime]="prefillTime()"
+        (saved)="onFormSaved()"
+        (deleted)="onFormDeleted()"
+        (cancelled)="onFormCancelled()"
+    />
+}

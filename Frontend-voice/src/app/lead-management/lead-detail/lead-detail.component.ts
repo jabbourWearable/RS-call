@@ -17,6 +17,7 @@ const STATUS_I18N: Record<string, string> = {
     'לא רלוונטי':   'LEAD_MANAGEMENT.STATUS_NOT_RELEVANT',
     'עסקה נסגרה':   'LEAD_MANAGEMENT.STATUS_CLOSED_DEAL',
     'פולו אפ':      'LEAD_MANAGEMENT.STATUS_FOLLOW_UP',
+    'פגישה':        'LEAD_MANAGEMENT.STATUS_MEETING',
     'אל תתקשר':     'LEAD_MANAGEMENT.STATUS_DO_NOT_CALL',
 };
 
@@ -35,8 +36,19 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     @Input() rollCallActive = false;
     @Input() activeCallId: string | null = null;
     @Input() statusGateActive = false;
+    @Input() statusSaveError = '';
 
-    @Output() statusChanged = new EventEmitter<{ leadId: string; status: string; followUpDate?: string; representativeId?: string; comment?: string }>();
+    @Output() statusChanged = new EventEmitter<{
+        leadId: string;
+        status: string;
+        followUpDate?: string;
+        meetingAt?: string;
+        meetingEndAt?: string;
+        meetingLocationType?: string;
+        meetingLocationText?: string;
+        representativeId?: string;
+        comment?: string;
+    }>();
     @Output() statusPreview = new EventEmitter<string>();
     @Output() callInitiated = new EventEmitter<string>(); // lead_id
     @Output() callEnded = new EventEmitter<string | null>(); // call_id
@@ -57,6 +69,11 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     selectedStatus = '';
     followUpDate = '';
     followUpTime = '';
+    meetingDate = '';
+    meetingTime = '';
+    meetingEndTime = '';
+    meetingLocationType: 'online' | 'location' | 'none' = 'online';
+    meetingLocationText = '';
     selectedRepresentativeId = '';
     commentText = '';
 
@@ -69,6 +86,11 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
     private _initialFollowUpDate = '';
     private _initialFollowUpTime = '';
     private _initialRepresentativeId = '';
+    private _initialMeetingDate = '';
+    private _initialMeetingTime = '';
+    private _initialMeetingEndTime = '';
+    private _initialMeetingLocationType = '';
+    private _initialMeetingLocationText = '';
 
     // Twilio subscription
     private incomingSub: Subscription | null = null;
@@ -107,6 +129,16 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
             this.followUpTime = this.lead.follow_up_date
                 ? new Date(this.lead.follow_up_date).toTimeString().slice(0, 5)
                 : '';
+            // Restore meeting fields from lead (if currently in פגישה).
+            // Read date AND time from the same local (wall-clock) components so they
+            // can never disagree — meeting_at is a tz-naive wall-clock time, and the
+            // form writes it back as `${meetingDate}T${meetingTime}` with no offset.
+            const leadAny = this.lead as any;
+            this.meetingDate = leadAny.meeting_at ? this.localDate(leadAny.meeting_at) : '';
+            this.meetingTime = leadAny.meeting_at ? this.localTime(leadAny.meeting_at) : '';
+            this.meetingEndTime = leadAny.meeting_end_at ? this.localTime(leadAny.meeting_end_at) : '';
+            this.meetingLocationType = leadAny.meeting_location_type ?? 'online';
+            this.meetingLocationText = leadAny.meeting_location_text ?? '';
             // Default to "me"
             const me = this.representatives.find(r => r.is_me);
             this.selectedRepresentativeId = me ? me.user_id : '';
@@ -122,11 +154,31 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
             this._initialFollowUpDate = this.followUpDate;
             this._initialFollowUpTime = this.followUpTime;
             this._initialRepresentativeId = this.selectedRepresentativeId;
+            this._initialMeetingDate = this.meetingDate;
+            this._initialMeetingTime = this.meetingTime;
+            this._initialMeetingEndTime = this.meetingEndTime;
+            this._initialMeetingLocationType = this.meetingLocationType;
+            this._initialMeetingLocationText = this.meetingLocationText;
         }
     }
 
     switchTab(tab: 'actions' | 'performance'): void {
         this.currentTab = tab;
+    }
+
+    // Local (wall-clock) date/time parts of a tz-naive datetime string. Used for both
+    // reading meeting_at back into the form and defaulting today's date, so the value
+    // round-trips without an off-by-one-day shift in non-UTC timezones.
+    private localDate(value: string | Date): string {
+        const d = value instanceof Date ? value : new Date(value);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    private localTime(value: string | Date): string {
+        const d = value instanceof Date ? value : new Date(value);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     // ── Call controls ────────────────────────────────────────────────────────
@@ -168,24 +220,68 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
             this.followUpDate !== this._initialFollowUpDate ||
             this.followUpTime !== this._initialFollowUpTime ||
             this.selectedRepresentativeId !== this._initialRepresentativeId ||
+            this.meetingDate !== this._initialMeetingDate ||
+            this.meetingTime !== this._initialMeetingTime ||
+            this.meetingEndTime !== this._initialMeetingEndTime ||
+            this.meetingLocationType !== this._initialMeetingLocationType ||
+            this.meetingLocationText !== this._initialMeetingLocationText ||
             this.commentText.trim().length > 0;
     }
 
     onStatusSelectChange(): void {
+        // Default the meeting date to today when switching to פגישה so picking just
+        // a time is enough (the date stays editable).
+        if (this.selectedStatus === 'פגישה' && !this.meetingDate) {
+            this.meetingDate = this.localDate(new Date());
+        }
         this.markDirty();
         this.statusPreview.emit(this.selectedStatus);
     }
 
+    get meetingValidationError(): string | null {
+        if (this.selectedStatus !== 'פגישה') return null;
+        if (!this.meetingDate) return 'LEAD_MANAGEMENT.MEETING_DATE_REQUIRED';
+        if (!this.meetingTime) return 'LEAD_MANAGEMENT.MEETING_TIME_REQUIRED';
+        if (this.meetingEndTime && this.meetingEndTime <= this.meetingTime) {
+            return 'LEAD_MANAGEMENT.MEETING_END_BEFORE_START';
+        }
+        if (this.meetingLocationType === 'location' && !this.meetingLocationText.trim()) {
+            return 'LEAD_MANAGEMENT.MEETING_LOCATION_TEXT_REQUIRED';
+        }
+        return null;
+    }
+
     saveSettings(): void {
         if (!this.lead || this.isSaving) return;
+        if (this.meetingValidationError) return;
         this.isSaving = true;
 
-        const payload: { leadId: string; status: string; followUpDate?: string; representativeId?: string; comment?: string } = {
+        const payload: {
+            leadId: string;
+            status: string;
+            followUpDate?: string;
+            meetingAt?: string;
+            meetingEndAt?: string;
+            meetingLocationType?: string;
+            meetingLocationText?: string;
+            representativeId?: string;
+            comment?: string;
+        } = {
             leadId: this.lead.lead_id,
             status: this.selectedStatus,
         };
         if (this.selectedStatus === 'פולו אפ' && this.followUpDate) {
             payload.followUpDate = `${this.followUpDate}T${this.followUpTime || '00:00'}:00`;
+        }
+        if (this.selectedStatus === 'פגישה' && this.meetingDate) {
+            payload.meetingAt = `${this.meetingDate}T${this.meetingTime || '09:00'}:00`;
+            if (this.meetingEndTime) {
+                payload.meetingEndAt = `${this.meetingDate}T${this.meetingEndTime}:00`;
+            }
+            payload.meetingLocationType = this.meetingLocationType;
+            if (this.meetingLocationType === 'location') {
+                payload.meetingLocationText = this.meetingLocationText;
+            }
         }
         if (this.selectedRepresentativeId) {
             payload.representativeId = this.selectedRepresentativeId;
@@ -200,6 +296,11 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
         this._initialFollowUpDate = this.followUpDate;
         this._initialFollowUpTime = this.followUpTime;
         this._initialRepresentativeId = this.selectedRepresentativeId;
+        this._initialMeetingDate = this.meetingDate;
+        this._initialMeetingTime = this.meetingTime;
+        this._initialMeetingEndTime = this.meetingEndTime;
+        this._initialMeetingLocationType = this.meetingLocationType;
+        this._initialMeetingLocationText = this.meetingLocationText;
         this.commentText = '';
         this.hasUnsavedChanges = false;
         this.isSaving = false;
@@ -220,6 +321,10 @@ export class LeadDetailComponent implements OnChanges, OnInit, OnDestroy {
 
     get isFollowUp(): boolean {
         return this.selectedStatus === 'פולו אפ';
+    }
+
+    get isMeeting(): boolean {
+        return this.selectedStatus === 'פגישה';
     }
 
     // ── Performance helpers ──────────────────────────────────────────────────

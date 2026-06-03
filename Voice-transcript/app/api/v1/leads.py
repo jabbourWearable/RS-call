@@ -61,6 +61,10 @@ class LeadResponse(BaseModel):
     sum_calls_performed: int
     last_call_at: Optional[datetime]
     follow_up_date: Optional[datetime]
+    meeting_at: Optional[datetime] = None
+    meeting_end_at: Optional[datetime] = None
+    meeting_location_type: Optional[str] = None
+    meeting_location_text: Optional[str] = None
     created_at: datetime
 
 class LeadBriefingResponse(BaseModel):

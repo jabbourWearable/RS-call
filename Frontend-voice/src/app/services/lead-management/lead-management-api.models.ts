@@ -123,6 +123,11 @@ export interface UpdateStatusRequest {
     status: string;
     follow_up_date?: string | null;
     comment?: string | null;
+    meeting_at?: string | null;
+    meeting_end_at?: string | null;
+    meeting_location_type?: string | null;
+    meeting_location_text?: string | null;
+    meeting_agent_id?: string | null;
 }
 
 export interface UpdateStatusResponse {
@@ -131,6 +136,9 @@ export interface UpdateStatusResponse {
     old_status: string;
     new_status: string;
     follow_up_date: string | null;
+    meeting_at: string | null;
+    meeting_location_type: string | null;
+    meeting_location_text: string | null;
     updated_at: string;
 }
 

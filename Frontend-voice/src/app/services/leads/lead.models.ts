@@ -6,7 +6,10 @@ export type LeadStatusValue =
     | 'לא רלוונטי'
     | 'עסקה נסגרה'
     | 'פולו אפ'
+    | 'פגישה'
     | 'אל תתקשר';
+
+export type MeetingLocationType = 'online' | 'location' | 'none';
 
 export interface LeadStatus {
     current: LeadStatusValue;
@@ -28,6 +31,11 @@ export interface Lead {
     sum_calls_performed: number;
     last_call_at: string | null;
     follow_up_date: string | null;
+    meeting_at: string | null;
+    meeting_end_at: string | null;
+    meeting_location_type: MeetingLocationType | null;
+    meeting_location_text: string | null;
+    meeting_scheduled_by: string | null;
     created_at: string;
     /** Enriched on the frontend when fetching "All Campaigns" */
     campaign_name?: string | null;

@@ -1,0 +1,349 @@
+<!-- Modal overlay -->
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50" (click)="cancelled.emit()">
+    <div
+        class="bg-white dark:bg-[#0c1427] rounded-[16px] shadow-xl w-full max-w-[520px] max-h-[90vh] overflow-y-auto mx-[16px]"
+        (click)="$event.stopPropagation()"
+    >
+        <!-- Header -->
+        <div class="flex items-center justify-between px-[24px] pt-[20px] pb-[16px] border-b border-gray-100 dark:border-gray-700">
+            <h3 class="text-base font-semibold text-black dark:text-white">
+                {{ (mode === 'edit' ? 'SCHEDULED_MEETINGS.EDIT_MEETING' : 'SCHEDULED_MEETINGS.ADD_MEETING') | translate }}
+            </h3>
+            <button (click)="cancelled.emit()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
+                <i class="material-symbols-outlined !text-[20px]">close</i>
+            </button>
+        </div>
+
+        <div class="px-[24px] py-[20px] flex flex-col gap-[16px]">
+
+            <!-- ── Lead details panel (edit mode, US4) ─────────────────────── -->
+            @if (mode === 'edit' && meeting) {
+                <div class="bg-gray-50 dark:bg-[#111c30] rounded-[10px] p-[14px] flex flex-col gap-[6px]">
+                    <div class="flex items-center justify-between gap-[8px]">
+                        <div>
+                            <p class="text-sm font-semibold text-black dark:text-white">{{ meeting.name || meeting.phone_number }}</p>
+                            @if (meeting.name && meeting.phone_number) {
+                                <p class="text-xs text-gray-500">{{ meeting.phone_number }}</p>
+                            }
+                            @if (meeting.is_external) {
+                                <p class="text-xs text-gray-400 mt-[2px]">{{ 'SCHEDULED_MEETINGS.EXTERNAL_BADGE' | translate }}</p>
+                            } @else if (meeting.campaign_name) {
+                                <p class="text-xs text-gray-400 mt-[2px]">{{ meeting.campaign_name }}</p>
+                            }
+                        </div>
+                        <button
+                            (click)="viewFullLead()"
+                            class="text-xs text-primary-500 hover:underline whitespace-nowrap shrink-0"
+                        >
+                            {{ 'SCHEDULED_MEETINGS.VIEW_LEAD' | translate }}
+                        </button>
+                    </div>
+
+                    <!-- AI briefing excerpt -->
+                    @if (briefingLoading()) {
+                        <p class="text-xs text-gray-400 italic">{{ 'SCHEDULED_MEETINGS.LOADING_SUMMARY' | translate }}</p>
+                    } @else if (briefingExcerpt) {
+                        <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed border-t border-gray-100 dark:border-gray-600 pt-[8px] mt-[4px]">
+                            {{ briefingExcerpt }}
+                        </p>
+                    } @else {
+                        <p class="text-xs text-gray-400 italic border-t border-gray-100 dark:border-gray-600 pt-[8px] mt-[4px]">
+                            {{ 'SCHEDULED_MEETINGS.NO_SUMMARY' | translate }}
+                        </p>
+                    }
+                </div>
+            }
+
+            <!-- ── Campaign + lead pickers (add mode) ───────────────────────── -->
+            @if (mode === 'add') {
+                <!-- Campaign picker + External toggle -->
+                <div class="flex flex-col gap-[6px]">
+                    <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                        {{ 'SCHEDULED_MEETINGS.CAMPAIGN_LABEL' | translate }} *
+                    </label>
+                    <div class="flex items-start gap-[8px]">
+                        <div class="flex-1 relative">
+                            <input
+                                type="text"
+                                [disabled]="isExternal()"
+                                class="w-full px-[12px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500 disabled:opacity-50"
+                                [value]="campaignSearch()"
+                                (input)="onCampaignSearchInput($any($event.target).value)"
+                                (focus)="showCampaignDropdown.set(true)"
+                                autocomplete="off"
+                                [placeholder]="'SCHEDULED_MEETINGS.SELECT_CAMPAIGN' | translate"
+                            />
+                            @if (!isExternal() && showCampaignDropdown()) {
+                                <div class="absolute top-full left-0 right-0 z-10 mt-1 bg-white dark:bg-[#1a2840] border border-gray-200 dark:border-gray-600 rounded-[8px] shadow-lg max-h-[160px] overflow-y-auto">
+                                    @if (filteredCampaigns().length === 0) {
+                                        <p class="px-[12px] py-[8px] text-xs text-gray-400">{{ 'SCHEDULED_MEETINGS.EMPTY' | translate }}</p>
+                                    } @else {
+                                        @for (campaign of filteredCampaigns(); track campaign.campaign_id) {
+                                            <button
+                                                type="button"
+                                                class="w-full text-start px-[12px] py-[8px] text-sm hover:bg-gray-50 dark:hover:bg-[#0c1427] text-black dark:text-white"
+                                                (click)="selectCampaign(campaign)"
+                                            >
+                                                <span class="font-medium">{{ campaign.name }}</span>
+                                            </button>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <button
+                            type="button"
+                            (click)="toggleExternal()"
+                            class="px-[12px] py-[8px] rounded-[8px] border text-sm whitespace-nowrap shrink-0 transition-colors"
+                            [class.bg-primary-500]="isExternal()"
+                            [class.text-white]="isExternal()"
+                            [class.border-primary-500]="isExternal()"
+                            [class.border-gray-200]="!isExternal()"
+                            [class.dark:border-gray-600]="!isExternal()"
+                            [class.text-gray-600]="!isExternal()"
+                            [class.dark:text-gray-300]="!isExternal()"
+                            [class.hover:bg-gray-50]="!isExternal()"
+                            [class.dark:hover:bg-gray-700]="!isExternal()"
+                        >
+                            {{ 'SCHEDULED_MEETINGS.EXTERNAL_TOGGLE' | translate }}
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lead picker (only when a campaign is chosen and not external) -->
+                @if (!isExternal()) {
+                    <div class="flex flex-col gap-[6px] relative">
+                        <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                            {{ 'SCHEDULED_MEETINGS.LEAD_LABEL' | translate }} *
+                        </label>
+                        <input
+                            type="text"
+                            [disabled]="!selectedCampaign()"
+                            class="w-full px-[12px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500 disabled:opacity-50"
+                            [value]="leadSearch()"
+                            (input)="onLeadSearchInput($any($event.target).value)"
+                            (focus)="showDropdown.set(true)"
+                            autocomplete="off"
+                            [placeholder]="'SCHEDULED_MEETINGS.SELECT_LEAD' | translate"
+                        />
+                        @if (showDropdown() && selectedCampaign()) {
+                            <div class="absolute top-full left-0 right-0 z-10 mt-1 bg-white dark:bg-[#1a2840] border border-gray-200 dark:border-gray-600 rounded-[8px] shadow-lg max-h-[160px] overflow-y-auto">
+                                @if (searchLoading()) {
+                                    <p class="px-[12px] py-[8px] text-xs text-gray-400">{{ 'SCHEDULED_MEETINGS.SEARCHING' | translate }}</p>
+                                } @else if (leadResults().length === 0) {
+                                    <p class="px-[12px] py-[8px] text-xs text-gray-400">{{ 'SCHEDULED_MEETINGS.NO_LEADS' | translate }}</p>
+                                } @else {
+                                    @for (lead of leadResults(); track lead.lead_id) {
+                                        <button
+                                            type="button"
+                                            class="w-full text-start px-[12px] py-[8px] text-sm hover:bg-gray-50 dark:hover:bg-[#0c1427] text-black dark:text-white"
+                                            (click)="selectLead(lead)"
+                                        >
+                                            <span class="font-medium">{{ lead.name || lead.phone_number }}</span>
+                                            @if (lead.name && lead.phone_number) {
+                                                <span class="text-xs text-gray-400 ms-[6px]">{{ lead.phone_number }}</span>
+                                            }
+                                        </button>
+                                    }
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+
+                <!-- External meeting fields (name + phone) -->
+                @if (isExternal()) {
+                    <div class="flex flex-col gap-[6px]">
+                        <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                            {{ 'SCHEDULED_MEETINGS.EXTERNAL_NAME_LABEL' | translate }} *
+                        </label>
+                        <input
+                            type="text"
+                            class="px-[12px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500"
+                            [value]="externalName()"
+                            (input)="externalName.set($any($event.target).value)"
+                            autocomplete="off"
+                        />
+                    </div>
+                    <div class="flex flex-col gap-[6px]">
+                        <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                            {{ 'SCHEDULED_MEETINGS.EXTERNAL_PHONE_LABEL' | translate }} *
+                        </label>
+                        <input
+                            type="tel"
+                            class="px-[12px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500"
+                            [value]="externalPhone()"
+                            (input)="externalPhone.set($any($event.target).value)"
+                            autocomplete="off"
+                        />
+                    </div>
+                }
+            }
+
+            <!-- ── Date & time row ─────────────────────────────────────────── -->
+            <div class="grid grid-cols-3 gap-[12px]">
+                <div class="flex flex-col gap-[6px]">
+                    <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                        {{ 'SCHEDULED_MEETINGS.DATE_LABEL' | translate }} *
+                    </label>
+                    <input
+                        type="date"
+                        class="px-[10px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500"
+                        [value]="date()"
+                        (change)="date.set($any($event.target).value)"
+                    />
+                </div>
+                <div class="flex flex-col gap-[6px]">
+                    <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                        {{ 'SCHEDULED_MEETINGS.START_TIME_LABEL' | translate }} *
+                    </label>
+                    <input
+                        type="time"
+                        class="px-[10px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500"
+                        [value]="startTime()"
+                        (change)="startTime.set($any($event.target).value)"
+                    />
+                </div>
+                <div class="flex flex-col gap-[6px]">
+                    <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                        {{ 'SCHEDULED_MEETINGS.END_TIME_LABEL' | translate }}
+                    </label>
+                    <input
+                        type="time"
+                        class="px-[10px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500"
+                        [value]="endTime()"
+                        (change)="endTime.set($any($event.target).value)"
+                    />
+                </div>
+            </div>
+
+            <!-- ── Location type ───────────────────────────────────────────── -->
+            <div class="flex flex-col gap-[6px]">
+                <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    {{ 'SCHEDULED_MEETINGS.LOCATION_TYPE_LABEL' | translate }}
+                </label>
+                <select
+                    class="px-[12px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500"
+                    [value]="locationType()"
+                    (change)="locationType.set($any($event.target).value)"
+                >
+                    <option value="online">{{ 'SCHEDULED_MEETINGS.WHERE_ONLINE' | translate }}</option>
+                    <option value="location">{{ 'SCHEDULED_MEETINGS.WHERE_LOCATION' | translate }}</option>
+                    <option value="none">{{ 'SCHEDULED_MEETINGS.WHERE_NONE' | translate }}</option>
+                </select>
+            </div>
+
+            <!-- ── Location text (when type = location) ───────────────────── -->
+            @if (locationType() === 'location') {
+                <div class="flex flex-col gap-[6px]">
+                    <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                        {{ 'SCHEDULED_MEETINGS.LOCATION_TEXT_LABEL' | translate }}
+                    </label>
+                    <input
+                        type="text"
+                        class="px-[12px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500"
+                        [value]="locationText()"
+                        (input)="locationText.set($any($event.target).value)"
+                    />
+                </div>
+            }
+
+            <!-- ── Responsible agent ───────────────────────────────────────── -->
+            <div class="flex flex-col gap-[6px]">
+                <label class="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    {{ 'SCHEDULED_MEETINGS.AGENT_LABEL' | translate }}
+                </label>
+                <select
+                    [disabled]="!canAssign()"
+                    class="px-[12px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none focus:border-primary-500 disabled:opacity-50"
+                    [value]="selectedAgentId() ?? ''"
+                    (change)="selectedAgentId.set($any($event.target).value || null)"
+                >
+                    @if (mode === 'edit' && meeting?.scheduled_by && !agentInList(meeting!.scheduled_by)) {
+                        <!-- Original responsible agent is no longer active — keep it selectable so editing doesn't silently reassign. -->
+                        <option [value]="meeting!.scheduled_by">{{ meeting!.scheduled_by_name || meeting!.scheduled_by }}</option>
+                    }
+                    @for (agent of agents(); track agent.user_id) {
+                        <option [value]="agent.user_id">{{ agent.full_name || agent.email }}</option>
+                    }
+                </select>
+            </div>
+
+            <!-- ── Inline error ────────────────────────────────────────────── -->
+            @if (error()) {
+                <p class="text-xs text-red-500 bg-red-50 dark:bg-red-900/20 rounded-[6px] px-[10px] py-[6px]">
+                    {{ error()! | translate }}
+                </p>
+            }
+
+            <!-- ── Main actions ────────────────────────────────────────────── -->
+            <div class="flex items-center justify-between gap-[10px] pt-[4px]">
+                <div class="flex gap-[8px]">
+                    <button
+                        (click)="save()"
+                        [disabled]="saving()"
+                        class="px-[16px] py-[8px] rounded-[8px] bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 disabled:opacity-60 transition-colors"
+                    >
+                        @if (saving()) {
+                            <i class="material-symbols-outlined animate-spin !text-[16px] me-[4px]">progress_activity</i>
+                        }
+                        {{ 'BUTTONS.SAVE' | translate }}
+                    </button>
+                    <button
+                        (click)="cancelled.emit()"
+                        class="px-[16px] py-[8px] rounded-[8px] border border-gray-200 dark:border-gray-600 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    >
+                        {{ 'BUTTONS.CANCEL' | translate }}
+                    </button>
+                </div>
+
+                @if (mode === 'edit') {
+                    <button
+                        (click)="showDelete()"
+                        class="px-[14px] py-[8px] rounded-[8px] text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    >
+                        {{ 'SCHEDULED_MEETINGS.DELETE_MEETING' | translate }}
+                    </button>
+                }
+            </div>
+
+            <!-- ── Delete confirmation panel ───────────────────────────────── -->
+            @if (showDeleteConfirm()) {
+                <div class="border border-red-200 dark:border-red-800 rounded-[10px] p-[14px] flex flex-col gap-[10px] bg-red-50/50 dark:bg-red-900/10">
+                    <p class="text-xs text-red-600 dark:text-red-400 font-medium">
+                        {{ 'SCHEDULED_MEETINGS.CONFIRM_DELETE' | translate }}
+                    </p>
+                    <select
+                        class="px-[12px] py-[8px] rounded-[8px] border border-red-200 dark:border-red-700 bg-white dark:bg-[#1a2840] text-sm text-black dark:text-white focus:outline-none"
+                        [value]="replacementStatus() ?? ''"
+                        (change)="replacementStatus.set($any($event.target).value || null)"
+                    >
+                        <option value="">{{ 'SCHEDULED_MEETINGS.REPLACEMENT_STATUS' | translate }}</option>
+                        @for (s of replacementStatuses; track s) {
+                            <option [value]="s">{{ s }}</option>
+                        }
+                    </select>
+                    <div class="flex gap-[8px]">
+                        <button
+                            (click)="confirmDelete()"
+                            [disabled]="!replacementStatus() || deleting()"
+                            class="px-[14px] py-[7px] rounded-[8px] bg-red-500 text-white text-sm font-medium hover:bg-red-600 disabled:opacity-50 transition-colors"
+                        >
+                            @if (deleting()) {
+                                <i class="material-symbols-outlined animate-spin !text-[14px] me-[4px]">progress_activity</i>
+                            }
+                            {{ 'SCHEDULED_MEETINGS.DELETE_MEETING' | translate }}
+                        </button>
+                        <button
+                            (click)="showDeleteConfirm.set(false)"
+                            class="px-[14px] py-[7px] rounded-[8px] border border-gray-200 dark:border-gray-600 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-50 transition-colors"
+                        >
+                            {{ 'BUTTONS.CANCEL' | translate }}
+                        </button>
+                    </div>
+                </div>
+            }
+
+        </div>
+    </div>
+</div>

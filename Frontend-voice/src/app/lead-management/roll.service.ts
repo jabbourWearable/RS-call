@@ -34,8 +34,13 @@ export class RollService implements OnDestroy {
     private consecutivePollFailures = 0;
     private callEndRetryTimer: ReturnType<typeof setTimeout> | null = null;
     private callEndRetryCount = 0;
-    private readonly CALL_END_RETRY_MAX = 3;
-    private readonly CALL_END_RETRY_INTERVAL_MS = 1200;
+    // Fast-poll burst after a call ends. Tightened from 3×1200ms so a poll
+    // lands within ~0.5s of the backend committing the next call — the agent
+    // hears the next lead ring almost immediately, and the screen now keeps up.
+    // Same overall ~3s window, just finer-grained. The burst still stops early
+    // once the backend reports paused or the roll goes inactive.
+    private readonly CALL_END_RETRY_MAX = 6;
+    private readonly CALL_END_RETRY_INTERVAL_MS = 500;
     private readonly destroy$ = new Subject<void>();
 
     // ── Optimistic hangup state ──────────────────────────────────────────────

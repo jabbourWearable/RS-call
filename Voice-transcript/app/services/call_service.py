@@ -242,7 +242,7 @@ class CallService:
                     if new_status in ("no_answer", "failed"):
                         await RollService.handle_no_answer(db=db, call=call)
                     else:
-                        await RollService.pause_roll(db=db, campaign_id=call.campaign_id)
+                        await RollService.pause_roll(db=db, campaign_id=call.campaign_id, org_id=call.org_id)
 
             except Exception as e:
                 print(f"⚠️ Roll Error: {e}")

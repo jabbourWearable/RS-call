@@ -110,6 +110,7 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
     // ── Status gate (server-driven via roll_paused) ──────────────────────────
     statusGateActive = false;
     rollProceedError = '';
+    statusSaveError = '';
 
     // ── Forced-status reminder (feature 026-force-status-update) ──────────────
     // Flickers a reminder banner after 20s of inaction on the paused lead.
@@ -553,14 +554,30 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         }
     }
 
-    onStatusChanged(payload: { leadId: string; status: string; followUpDate?: string }): void {
+    onStatusChanged(payload: {
+        leadId: string;
+        status: string;
+        followUpDate?: string;
+        meetingAt?: string;
+        meetingEndAt?: string;
+        meetingLocationType?: string;
+        meetingLocationText?: string;
+        representativeId?: string;
+    }): void {
         if (!this.selectedLead) return;
         this.isSubmittingStatus = true;
+        this.statusSaveError = '';
         const oldStatus = this.selectedLead.status.current;
 
-        const body = {
+        const body: any = {
             status: payload.status,
             follow_up_date: payload.followUpDate ?? null,
+            meeting_at: payload.meetingAt ?? null,
+            meeting_end_at: payload.meetingEndAt ?? null,
+            meeting_location_type: payload.meetingLocationType ?? null,
+            meeting_location_text: payload.meetingLocationText ?? null,
+            // The "Representative" selector is the responsible agent (meeting_agent_id).
+            meeting_agent_id: payload.representativeId ?? null,
         };
 
         this.lmService.updateStatus(this.selectedLead.campaign_id, payload.leadId, body)
@@ -574,12 +591,16 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                             ...this.selectedLead,
                             status: { ...this.selectedLead.status, current: res.new_status },
                             follow_up_date: res.follow_up_date,
+                            meeting_at: body.meeting_at,
+                            meeting_end_at: body.meeting_end_at,
+                            meeting_location_type: body.meeting_location_type,
+                            meeting_location_text: body.meeting_location_text,
                         };
                     }
                     // Sync in allLeads list
                     const idx = this.allLeads.findIndex(l => l.lead_id === payload.leadId);
                     if (idx !== -1) {
-                        this.allLeads[idx] = { ...this.allLeads[idx], status: { ...this.allLeads[idx].status, current: res.new_status }, follow_up_date: res.follow_up_date };
+                        this.allLeads[idx] = { ...this.allLeads[idx], status: { ...this.allLeads[idx].status, current: res.new_status }, follow_up_date: res.follow_up_date, meeting_at: body.meeting_at, meeting_end_at: body.meeting_end_at, meeting_location_type: body.meeting_location_type, meeting_location_text: body.meeting_location_text };
                         this.allLeads = [...this.allLeads];
                         this.filterLeadsByCampaign();
                     }
@@ -609,8 +630,9 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                         this.onProceedRoll();
                     }
                 },
-                error: () => {
+                error: (err: any) => {
                     this.isSubmittingStatus = false;
+                    this.statusSaveError = err?.error?.detail || 'LEAD_MANAGEMENT.STATUS_SAVE_ERROR';
                 },
             });
     }
@@ -757,6 +779,10 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
             email:              lead.email,
             status:             lead.status,
             follow_up_date:     lead.follow_up_date,
+            meeting_at:            lead.meeting_at,
+            meeting_end_at:        lead.meeting_end_at,
+            meeting_location_type: lead.meeting_location_type,
+            meeting_location_text: lead.meeting_location_text,
             creation_note:      null,   // populated from timeline full response
             tried_to_reach:     lead.tried_to_reach,
             sum_calls_performed: lead.sum_calls_performed,
