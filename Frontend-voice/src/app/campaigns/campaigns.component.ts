@@ -37,7 +37,7 @@ export const CAMPAIGN_STATUS_I18N: Record<CampaignStatus, string> = {
 
 // ─── Default Hebrew statuses ──────────────────────────────────────────────────
 
-const DEFAULT_STATUSES = ['ממתין', 'ענה', 'לא רלוונטי', 'עסקה נסגרה', 'פולו אפ', 'אל תתקשר'];
+const DEFAULT_STATUSES = ['ממתין', 'ענה', 'לא רלוונטי', 'עסקה נסגרה', 'פולו אפ', 'פגישה', 'אל תתקשר'];
 
 // ─── Form shape ───────────────────────────────────────────────────────────────
 
