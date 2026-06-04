@@ -98,17 +98,12 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:3000",
     "http://127.0.0.1:4200",
     "http://127.0.0.1:5173",
-    "https://kolligentapp-gules.vercel.app",
-    "https://kolligentapp-gules.vercel.app/",
+    "https://app.kolligent.com",   # production app
 ]
-
-# Allow all Vercel preview URLs for this project (e.g. kolligentapp-*-jabbourdan.vercel.app)
-ALLOWED_ORIGIN_REGEX = r"^https://kolligentapp[a-z0-9-]*\.vercel\.app$"
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
