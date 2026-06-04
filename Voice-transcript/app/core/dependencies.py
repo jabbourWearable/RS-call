@@ -67,6 +67,31 @@ require_admin = require_role("owner", "admin")
 require_member = require_role("owner", "admin", "member")
 
 
+async def prompt_test_principal(
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_session),
+) -> Optional[User]:
+    """Env-aware gate for the stateless prompt-test endpoint (feature 035 D3).
+
+    * Production (``settings.ENV == "prod"``): require an authenticated OWNER —
+      same contract as ``require_owner`` (401 without a valid JWT, 403 for any
+      non-owner role).
+    * Non-production (dev/staging): allow anonymous callers so prompts can be
+      tuned without auth (FR-021). ⚠️ Temporary convenience — see FR-022/SC-008
+      and the T031 pre-production security gate.
+    """
+    if settings.ENV != "prod":
+        return None
+    user = await get_current_user(request=request, credentials=credentials, db=db)
+    if user.role != "owner":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires role: ['owner']",
+        )
+    return user
+
+
 async def require_platform_admin(current_user: User = Depends(get_current_user)) -> User:
     """Allow only the single configured platform owner (cross-org admin action).
 

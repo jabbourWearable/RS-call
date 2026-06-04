@@ -103,7 +103,18 @@
     "STATUSES_ERROR_EMPTY": "Enter a status before adding.",
     "STATUSES_ERROR_DUPLICATE": "This status is already in the list.",
     "STATUSES_ERROR_MIN_ONE": "At least one status is required.",
-    "ERROR_ALGORITHM_INVALID": "Unsupported calling algorithm. Supported: priority, random, sequential."
+    "ERROR_ALGORITHM_INVALID": "Unsupported calling algorithm. Supported: priority, random, sequential.",
+    "GROUP_BASICS": "Basic Info",
+    "GROUP_PHONE_NUMBERS": "Phone Numbers",
+    "GROUP_CALLING_BEHAVIOR": "Calling Behavior",
+    "GROUP_LEAD_STATUSES": "Lead Statuses",
+    "DESC_PRIMARY_PHONE": "The main phone number used to place outbound calls.",
+    "DESC_SECONDARY_PHONE": "Backup phone number — system rotates to it after the threshold below.",
+    "DESC_CHANGE_NUMBER_AFTER": "Switch to the secondary number after this many calls from the primary.",
+    "DESC_MAX_CALLS": "Stop calling a lead that has not answered after this many attempts.",
+    "DESC_CALLING_ALGORITHM": "How the next lead is chosen: Priority (highest first), Random, or Sequential (top to bottom).",
+    "DESC_COOLDOWN": "Minutes to wait before calling the same lead again after an answered call.",
+    "DESC_RING_TIMEOUT": "Seconds to ring before treating the call as unanswered."
   },
   "CAMPAIGN_OVERVIEW": {
     "BACK_TO_LIST": "Back to campaigns",
@@ -564,7 +575,16 @@
     "ERROR_TOO_SHORT": "Prompt must be at least 20 characters.",
     "ERROR_TOO_LONG": "Prompt must be at most 4000 characters.",
     "ERROR_EMPTY": "Prompt must not be empty.",
-    "CONFIRM_REVERT": "Are you sure you want to revert to the default prompt? Your custom prompt will be lost."
+    "CONFIRM_REVERT": "Are you sure you want to revert to the default prompt? Your custom prompt will be lost.",
+    "ADVANCED_TITLE": "Advanced — AI Prompts (owner only)",
+    "TEST_TITLE": "Test this prompt",
+    "TEST_SAMPLE_TRANSCRIPT_PLACEHOLDER": "Paste a sample call transcript to test the summary prompt…",
+    "TEST_SAMPLE_HISTORY_PLACEHOLDER": "Paste sample lead history / fields to test the briefing prompt…",
+    "TEST_RUN": "Run test",
+    "TEST_RUNNING": "Running…",
+    "TEST_OUTPUT": "AI output",
+    "TEST_PREVIOUS": "Previous result",
+    "TEST_ERROR": "The AI test failed. Check the prompt and try again."
   },
   "BILLING": {
     "FREE_LIMIT_REACHED_TITLE": "Free trial limit reached",

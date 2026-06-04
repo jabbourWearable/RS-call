@@ -252,6 +252,7 @@
                     <form (ngSubmit)="submitForm()" #campaignForm="ngForm" novalidate>
 
                         <!-- ─── Basic Info ─────────────────────────────────── -->
+                        <div class="mb-3"><p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{'CAMPAIGNS.GROUP_BASICS' | translate}}</p></div>
                         <div class="mb-[18px]">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-[6px]">
                                 {{ 'CAMPAIGNS.FORM_NAME' | translate }}
@@ -314,6 +315,7 @@
                             <div class="border border-gray-100 dark:border-gray-700 rounded-md p-[16px] mb-[18px] space-y-[14px]">
 
                                 <!-- Phone 1 + Phone 2 (dropdowns from org phone numbers) -->
+                                <div class="mb-3 mt-2"><p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{'CAMPAIGNS.GROUP_PHONE_NUMBERS' | translate}}</p></div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-[14px]">
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-[5px]">
@@ -334,6 +336,7 @@
                                         @if (orgPhoneNumbers.length === 0) {
                                             <p class="text-[11px] text-gray-400 mt-1">{{ 'CAMPAIGNS.SETTINGS_NO_PHONES' | translate }}</p>
                                         }
+                                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-2">{{'CAMPAIGNS.DESC_PRIMARY_PHONE' | translate}}</p>
                                     </div>
                                     @if (secondaryFieldsEnabled) {
                                         <div>
@@ -352,11 +355,13 @@
                                                     </option>
                                                 }
                                             </select>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-2">{{'CAMPAIGNS.DESC_SECONDARY_PHONE' | translate}}</p>
                                         </div>
                                     }
                                 </div>
 
                                 <!-- Change number after + Max calls -->
+                                <div class="mb-3 mt-4"><p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{'CAMPAIGNS.GROUP_CALLING_BEHAVIOR' | translate}}</p></div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-[14px]">
                                     @if (secondaryFieldsEnabled) {
                                         <div>
@@ -371,6 +376,7 @@
                                                 placeholder="e.g. 50"
                                                 class="w-full border border-gray-200 dark:border-gray-600 rounded-md py-[8px] px-[12px] text-sm bg-white dark:bg-[#0a1020] text-gray-800 dark:text-white placeholder-gray-400 focus:outline-none focus:border-primary-500"
                                             />
+                                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-2">{{'CAMPAIGNS.DESC_CHANGE_NUMBER_AFTER' | translate}}</p>
                                         </div>
                                     }
                                     <div>
@@ -384,6 +390,7 @@
                                             min="1"
                                             class="w-full border border-gray-200 dark:border-gray-600 rounded-md py-[8px] px-[12px] text-sm bg-white dark:bg-[#0a1020] text-gray-800 dark:text-white focus:outline-none focus:border-primary-500"
                                         />
+                                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-2">{{'CAMPAIGNS.DESC_MAX_CALLS' | translate}}</p>
                                     </div>
                                 </div>
 
@@ -402,6 +409,7 @@
                                                 <option [value]="a">{{ a | titlecase }}</option>
                                             }
                                         </select>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-2">{{'CAMPAIGNS.DESC_CALLING_ALGORITHM' | translate}}</p>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-[5px]">
@@ -417,6 +425,7 @@
                                             />
                                             <span class="text-xs text-gray-400 whitespace-nowrap">{{ 'CAMPAIGNS.SETTINGS_MINUTES' | translate }}</span>
                                         </div>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-2">{{'CAMPAIGNS.DESC_COOLDOWN' | translate}}</p>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-[5px]">
@@ -429,10 +438,12 @@
                                             min="5"
                                             class="w-full border border-gray-200 dark:border-gray-600 rounded-md py-[8px] px-[12px] text-sm bg-white dark:bg-[#0a1020] text-gray-800 dark:text-white focus:outline-none focus:border-primary-500"
                                         />
+                                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 mb-2">{{'CAMPAIGNS.DESC_RING_TIMEOUT' | translate}}</p>
                                     </div>
                                 </div>
 
                                 <!-- Statuses (discrete list) -->
+                                <div class="mb-3 mt-4"><p class="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{'CAMPAIGNS.GROUP_LEAD_STATUSES' | translate}}</p></div>
                                 <div>
                                     <label class="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-[5px]">
                                         {{ 'CAMPAIGNS.STATUSES_LIST_TITLE' | translate }}
@@ -445,9 +456,16 @@
                             </div>
                         }
 
-                        <!-- ─── AI Summary Prompt (edit mode only) ────────── -->
-                        @if (isEditMode) {
-                            <div class="border-t border-gray-100 dark:border-[#172036] pt-[16px] mt-[4px]">
+                        <!-- ─── Advanced (owner only): AI prompt studio ───── -->
+                        @if (isEditMode && auth.isOwner()) {
+                            <p class="border-t border-gray-100 dark:border-[#172036] pt-[16px] mt-[8px] mb-[4px] text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                {{ 'CAMPAIGN_SETTINGS.ADVANCED_TITLE' | translate }}
+                            </p>
+                        }
+
+                        <!-- ─── AI Summary Prompt (owner only, edit mode) ──── -->
+                        @if (isEditMode && auth.isOwner()) {
+                            <div class="mt-[8px]">
                                 <div class="flex items-center gap-[8px] mb-[6px]">
                                     <label class="text-xs font-medium text-gray-600 dark:text-gray-400 flex-1">
                                         {{ 'CAMPAIGN_SETTINGS.SUMMARY_PROMPT_LABEL' | translate }}
@@ -504,11 +522,58 @@
                                         </button>
                                     </div>
                                 }
+                                <!-- ─── Test this summary prompt (owner studio, US3) ─── -->
+                                <div class="mt-[10px] border-t border-dashed border-gray-200 dark:border-[#172036] pt-[10px]">
+                                    <button type="button" (click)="toggleSummaryTest()"
+                                        class="flex items-center gap-[4px] text-xs text-primary-500 hover:text-primary-600 font-medium">
+                                        <i class="material-symbols-outlined !text-[14px]">science</i>
+                                        {{ 'CAMPAIGN_SETTINGS.TEST_TITLE' | translate }}
+                                    </button>
+                                    @if (summaryTestOpen) {
+                                        <div class="mt-[8px] space-y-[8px]">
+                                            <textarea
+                                                dir="rtl"
+                                                rows="4"
+                                                [(ngModel)]="summaryTestSample"
+                                                name="summaryTestSample"
+                                                placeholder="{{ 'CAMPAIGN_SETTINGS.TEST_SAMPLE_TRANSCRIPT_PLACEHOLDER' | translate }}"
+                                                class="w-full rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#15203c] p-[10px] outline-0 focus:border-primary-500 resize-none leading-relaxed"
+                                            ></textarea>
+                                            <div class="flex justify-end">
+                                                <button type="button" (click)="runPromptTest('summary')"
+                                                    [disabled]="summaryTestPending || !summaryTestSample.trim()"
+                                                    class="py-[6px] px-[14px] text-xs rounded-md bg-primary-500 hover:bg-primary-600 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-[4px]">
+                                                    @if (summaryTestPending) {
+                                                        <i class="ri-loader-4-line animate-spin leading-none"></i>
+                                                        {{ 'CAMPAIGN_SETTINGS.TEST_RUNNING' | translate }}
+                                                    } @else {
+                                                        {{ 'CAMPAIGN_SETTINGS.TEST_RUN' | translate }}
+                                                    }
+                                                </button>
+                                            </div>
+                                            @if (summaryTestErrorKey) {
+                                                <p class="text-xs text-red-500">{{ summaryTestErrorKey | translate }}</p>
+                                            }
+                                            @if (summaryTestLatest && summaryTestLatest.status === 'success') {
+                                                <div>
+                                                    <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_OUTPUT' | translate }}</p>
+                                                    <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-800 dark:text-gray-100 max-h-[220px] overflow-auto">{{ formatTestOutput(summaryTestLatest) }}</pre>
+                                                </div>
+                                            }
+                                            @if (summaryTestPrevious && summaryTestPrevious.status === 'success') {
+                                                <div class="opacity-70">
+                                                    <p class="text-[11px] font-semibold text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_PREVIOUS' | translate }}</p>
+                                                    <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-600 dark:text-gray-300 max-h-[160px] overflow-auto">{{ formatTestOutput(summaryTestPrevious) }}</pre>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
                             </div>
                         }
 
-                        <!-- ─── AI Lead Briefing Prompt (edit mode only) ───── -->
-                        @if (isEditMode) {
+                        <!-- ─── AI Lead Briefing Prompt (owner only, edit mode) ───── -->
+                        @if (isEditMode && auth.isOwner()) {
                             <div class="border-t border-gray-100 dark:border-[#172036] pt-[16px] mt-[4px]">
                                 <div class="flex items-center gap-[8px] mb-[6px]">
                                     <label class="text-xs font-medium text-gray-600 dark:text-gray-400 flex-1">
@@ -566,6 +631,53 @@
                                         </button>
                                     </div>
                                 }
+                                <!-- ─── Test this briefing prompt (owner studio, US3) ─── -->
+                                <div class="mt-[10px] border-t border-dashed border-gray-200 dark:border-[#172036] pt-[10px]">
+                                    <button type="button" (click)="toggleBriefingTest()"
+                                        class="flex items-center gap-[4px] text-xs text-primary-500 hover:text-primary-600 font-medium">
+                                        <i class="material-symbols-outlined !text-[14px]">science</i>
+                                        {{ 'CAMPAIGN_SETTINGS.TEST_TITLE' | translate }}
+                                    </button>
+                                    @if (briefingTestOpen) {
+                                        <div class="mt-[8px] space-y-[8px]">
+                                            <textarea
+                                                dir="rtl"
+                                                rows="4"
+                                                [(ngModel)]="briefingTestSample"
+                                                name="briefingTestSample"
+                                                placeholder="{{ 'CAMPAIGN_SETTINGS.TEST_SAMPLE_HISTORY_PLACEHOLDER' | translate }}"
+                                                class="w-full rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#15203c] p-[10px] outline-0 focus:border-primary-500 resize-none leading-relaxed"
+                                            ></textarea>
+                                            <div class="flex justify-end">
+                                                <button type="button" (click)="runPromptTest('briefing')"
+                                                    [disabled]="briefingTestPending || !briefingTestSample.trim()"
+                                                    class="py-[6px] px-[14px] text-xs rounded-md bg-primary-500 hover:bg-primary-600 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-[4px]">
+                                                    @if (briefingTestPending) {
+                                                        <i class="ri-loader-4-line animate-spin leading-none"></i>
+                                                        {{ 'CAMPAIGN_SETTINGS.TEST_RUNNING' | translate }}
+                                                    } @else {
+                                                        {{ 'CAMPAIGN_SETTINGS.TEST_RUN' | translate }}
+                                                    }
+                                                </button>
+                                            </div>
+                                            @if (briefingTestErrorKey) {
+                                                <p class="text-xs text-red-500">{{ briefingTestErrorKey | translate }}</p>
+                                            }
+                                            @if (briefingTestLatest && briefingTestLatest.status === 'success') {
+                                                <div>
+                                                    <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_OUTPUT' | translate }}</p>
+                                                    <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-800 dark:text-gray-100 max-h-[220px] overflow-auto">{{ formatTestOutput(briefingTestLatest) }}</pre>
+                                                </div>
+                                            }
+                                            @if (briefingTestPrevious && briefingTestPrevious.status === 'success') {
+                                                <div class="opacity-70">
+                                                    <p class="text-[11px] font-semibold text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_PREVIOUS' | translate }}</p>
+                                                    <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-600 dark:text-gray-300 max-h-[160px] overflow-auto">{{ formatTestOutput(briefingTestPrevious) }}</pre>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
                             </div>
                         }
 

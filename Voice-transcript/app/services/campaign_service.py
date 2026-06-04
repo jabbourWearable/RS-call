@@ -244,11 +244,53 @@ class CampaignService:
         if payload.ring_timeout_seconds is not None:
             settings.ring_timeout_seconds = max(5, payload.ring_timeout_seconds)
 
+        settings.updated_at = datetime.utcnow()
+        await db.commit()
+        await db.refresh(settings)
+        # Invalidate cached overviews after settings edit (feature 021, FR-007).
+        await cache_helper.invalidate(
+            _campaign_overview_key(current_user.org_id, campaign_id),
+            _campaigns_overviews_key(current_user.org_id),
+            f"dashboard:overview:{current_user.org_id}",
+        )
+        return settings
+
+    # ── UPDATE PROMPTS (owner-only, feature 035) ──────────────────────────────
+
+    @staticmethod
+    async def update_prompts(db: AsyncSession, campaign_id: UUID, payload, current_user: User) -> CampaignSettings:
+
+        # Guard: campaign must belong to same org
+        camp_result = await db.execute(
+            select(Campaign).where(
+                Campaign.campaign_id == campaign_id,
+                Campaign.org_id == current_user.org_id
+            )
+        )
+        if not camp_result.scalars().first():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Campaign not found.",
+            )
+
+        # Get settings
+        result = await db.execute(
+            select(CampaignSettings).where(CampaignSettings.campaign_id == campaign_id)
+        )
+        settings = result.scalars().first()
+        if not settings:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Campaign settings not found.",
+            )
+
+        # Apply revert-or-override logic for summary prompt
         if getattr(payload, "revert_summary_prompt", False):
             settings.summary_prompt_override = None
         elif getattr(payload, "summary_prompt_override", None) is not None:
             settings.summary_prompt_override = payload.summary_prompt_override
 
+        # Apply revert-or-override logic for briefing prompt
         if getattr(payload, "revert_briefing_prompt", False):
             settings.briefing_prompt_override = None
         elif getattr(payload, "briefing_prompt_override", None) is not None:
@@ -257,7 +299,7 @@ class CampaignService:
         settings.updated_at = datetime.utcnow()
         await db.commit()
         await db.refresh(settings)
-        # Invalidate cached overviews after settings edit (feature 021, FR-007).
+        # Invalidate cached overviews (same as update_settings).
         await cache_helper.invalidate(
             _campaign_overview_key(current_user.org_id, campaign_id),
             _campaigns_overviews_key(current_user.org_id),

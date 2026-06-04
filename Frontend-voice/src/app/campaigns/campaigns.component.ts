@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -13,9 +14,13 @@ import {
     CreateCampaignRequest,
     UpdateCampaignRequest,
     UpdateCampaignSettingsRequest,
+    PromptType,
+    PromptTestRequest,
+    PromptTestResponse,
 } from '../services/campaigns/campaign.models';
 import { OrgPhoneNumberService } from '../services/org-phone-numbers/org-phone-number.service';
 import { OrgPhoneNumber } from '../services/org-phone-numbers/org-phone-number.models';
+import { AuthService } from '../services/auth/auth.service';
 import { LeadStatusListComponent } from './lead-status-list/lead-status-list.component';
 import { environment } from '../../environments/environment';
 
@@ -115,6 +120,78 @@ export class CampaignsComponent implements OnInit {
     briefingPromptSaving    = false;
     briefingPromptHasOverride = false;
 
+    // ─── Prompt test studio (owner only, feature 035 US3) ─────────────────────
+    // Each panel runs the *sandbox* prompt (the live textarea value, including
+    // unsaved edits) against a sample input via the stateless prompt-test
+    // endpoint. `latest` holds the newest run; `previous` is kept visible for
+    // before/after comparison while the owner iterates. Nothing here touches the
+    // live campaign until the owner explicitly Saves via savePrompts().
+    private readonly destroyRef = inject(DestroyRef);
+
+    summaryTestOpen      = false;
+    summaryTestSample    = '';
+    summaryTestPending   = false;
+    summaryTestErrorKey  = '';
+    summaryTestLatest:   PromptTestResponse | null = null;
+    summaryTestPrevious: PromptTestResponse | null = null;
+
+    briefingTestOpen      = false;
+    briefingTestSample    = '';
+    briefingTestPending   = false;
+    briefingTestErrorKey  = '';
+    briefingTestLatest:   PromptTestResponse | null = null;
+    briefingTestPrevious: PromptTestResponse | null = null;
+
+    toggleSummaryTest(): void  { this.summaryTestOpen  = !this.summaryTestOpen; }
+    toggleBriefingTest(): void { this.briefingTestOpen = !this.briefingTestOpen; }
+
+    /** Pretty-print one test result for display (free text or summary JSON). */
+    formatTestOutput(res: PromptTestResponse | null): string {
+        if (!res || res.status === 'error') { return ''; }
+        if (res.output_text) { return res.output_text; }
+        if (res.summary_sections) { return JSON.stringify(res.summary_sections, null, 2); }
+        return '';
+    }
+
+    runPromptTest(type: PromptType): void {
+        const isSummary  = type === 'summary';
+        const promptText = (isSummary ? this.promptValue : this.briefingPromptValue) ?? '';
+        const sample     = (isSummary ? this.summaryTestSample : this.briefingTestSample) ?? '';
+        if (!sample.trim()) { return; }
+
+        if (isSummary) { this.summaryTestPending = true;  this.summaryTestErrorKey  = ''; }
+        else           { this.briefingTestPending = true; this.briefingTestErrorKey = ''; }
+
+        const body: PromptTestRequest = {
+            prompt_type:  type,
+            prompt_text:  promptText.trim(),
+            sample_input: sample,
+            campaign_id:  this.editingId ?? undefined,
+        };
+
+        this.campaignService.testPrompt(body)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (res) => {
+                    if (isSummary) {
+                        this.summaryTestPrevious = this.summaryTestLatest;
+                        this.summaryTestLatest   = res;
+                        this.summaryTestPending  = false;
+                        if (res.status === 'error') { this.summaryTestErrorKey = 'CAMPAIGN_SETTINGS.TEST_ERROR'; }
+                    } else {
+                        this.briefingTestPrevious = this.briefingTestLatest;
+                        this.briefingTestLatest   = res;
+                        this.briefingTestPending  = false;
+                        if (res.status === 'error') { this.briefingTestErrorKey = 'CAMPAIGN_SETTINGS.TEST_ERROR'; }
+                    }
+                },
+                error: () => {
+                    if (isSummary) { this.summaryTestPending = false;  this.summaryTestErrorKey  = 'CAMPAIGN_SETTINGS.TEST_ERROR'; }
+                    else           { this.briefingTestPending = false; this.briefingTestErrorKey = 'CAMPAIGN_SETTINGS.TEST_ERROR'; }
+                },
+            });
+    }
+
     unlockPrompt(): void {
         if (!this.isEditMode) { return; }
         this.promptLocked   = false;
@@ -150,7 +227,7 @@ export class CampaignsComponent implements OnInit {
 
         this.briefingPromptSaving   = true;
         this.briefingPromptErrorKey = '';
-        this.campaignService.updateSettings(this.editingId, { briefing_prompt_override: trimmed }).subscribe({
+        this.campaignService.savePrompts(this.editingId, { briefing_prompt_override: trimmed }).subscribe({
             next: () => {
                 this.briefingPromptHasOverride = true;
                 this.briefingPromptValue       = trimmed;
@@ -170,7 +247,7 @@ export class CampaignsComponent implements OnInit {
         if (!this.editingId) { return; }
         if (!confirm(this.translate.instant('CAMPAIGN_SETTINGS.CONFIRM_REVERT'))) { return; }
         this.briefingPromptSaving = true;
-        this.campaignService.updateSettings(this.editingId, { revert_briefing_prompt: true }).subscribe({
+        this.campaignService.savePrompts(this.editingId, { revert_briefing_prompt: true }).subscribe({
             next: () => {
                 this.briefingPromptHasOverride = false;
                 this.briefingPromptValue       = this.defaultBriefingPrompt;
@@ -194,7 +271,7 @@ export class CampaignsComponent implements OnInit {
 
         this.promptSaving   = true;
         this.promptErrorKey = '';
-        this.campaignService.updateSettings(this.editingId, { summary_prompt_override: trimmed }).subscribe({
+        this.campaignService.savePrompts(this.editingId, { summary_prompt_override: trimmed }).subscribe({
             next: () => {
                 this.promptHasOverride = true;
                 this.promptValue       = trimmed;
@@ -214,7 +291,7 @@ export class CampaignsComponent implements OnInit {
         if (!this.editingId) { return; }
         if (!confirm(this.translate.instant('CAMPAIGN_SETTINGS.CONFIRM_REVERT'))) { return; }
         this.promptSaving = true;
-        this.campaignService.updateSettings(this.editingId, { revert_summary_prompt: true }).subscribe({
+        this.campaignService.savePrompts(this.editingId, { revert_summary_prompt: true }).subscribe({
             next: () => {
                 this.promptHasOverride = false;
                 this.promptValue       = this.defaultSummaryPrompt;
@@ -245,7 +322,8 @@ export class CampaignsComponent implements OnInit {
         private phoneNumberService: OrgPhoneNumberService,
         private translate: TranslateService,
         private router: Router,
-        private dataCache: DataCacheService
+        private dataCache: DataCacheService,
+        public auth: AuthService,
     ) {}
 
     ngOnInit(): void {

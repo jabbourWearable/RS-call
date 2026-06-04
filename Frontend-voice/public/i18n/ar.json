@@ -103,7 +103,18 @@
     "STATUSES_ERROR_EMPTY": "يرجى إدخال حالة قبل الإضافة.",
     "STATUSES_ERROR_DUPLICATE": "هذه الحالة موجودة بالفعل في القائمة.",
     "STATUSES_ERROR_MIN_ONE": "مطلوب حالة واحدة على الأقل.",
-    "ERROR_ALGORITHM_INVALID": "خوارزمية الاتصال غير مدعومة. المدعومة: priority, random, sequential."
+    "ERROR_ALGORITHM_INVALID": "خوارزمية الاتصال غير مدعومة. المدعومة: priority, random, sequential.",
+    "GROUP_BASICS": "المعلومات الأساسية",
+    "GROUP_PHONE_NUMBERS": "أرقام الهاتف",
+    "GROUP_CALLING_BEHAVIOR": "سلوك الاتصال",
+    "GROUP_LEAD_STATUSES": "حالات العملاء",
+    "DESC_PRIMARY_PHONE": "رقم الهاتف الرئيسي للمكالمات الصادرة.",
+    "DESC_SECONDARY_PHONE": "رقم احتياطي — يتحول النظام إليه بعد الحد الأدنى.",
+    "DESC_CHANGE_NUMBER_AFTER": "التبديل للرقم الثانوي بعد هذا العدد من المكالمات.",
+    "DESC_MAX_CALLS": "التوقف عن الاتصال بعميل لم يرد بعد هذا العدد من المحاولات.",
+    "DESC_CALLING_ALGORITHM": "كيفية اختيار العميل التالي: أولوية (الأعلى أولاً)، عشوائي، أو تسلسلي.",
+    "DESC_COOLDOWN": "دقائق الانتظار قبل الاتصال بنفس العميل مجدداً بعد مكالمة مجاب عليها.",
+    "DESC_RING_TIMEOUT": "ثواني الرنين قبل اعتبار المكالمة غير مجاب عليها."
   },
   "CAMPAIGN_OVERVIEW": {
     "BACK_TO_LIST": "العودة إلى الحملات",
@@ -563,7 +574,16 @@
     "ERROR_TOO_SHORT": "يجب أن يحتوي النص على 20 حرفاً على الأقل.",
     "ERROR_TOO_LONG": "يجب ألا يتجاوز النص 4000 حرف.",
     "ERROR_EMPTY": "يجب ألا يكون النص فارغاً.",
-    "CONFIRM_REVERT": "هل أنت متأكد من رغبتك في الرجوع إلى النص الافتراضي؟ سيُفقد نصك المخصص."
+    "CONFIRM_REVERT": "هل أنت متأكد من رغبتك في الرجوع إلى النص الافتراضي؟ سيُفقد نصك المخصص.",
+    "ADVANCED_TITLE": "متقدّم — نصوص الذكاء الاصطناعي (للمالك فقط)",
+    "TEST_TITLE": "اختبر هذا النص",
+    "TEST_SAMPLE_TRANSCRIPT_PLACEHOLDER": "الصق نص مكالمة تجريبي لاختبار نص التلخيص…",
+    "TEST_SAMPLE_HISTORY_PLACEHOLDER": "الصق سجل/حقول عميل تجريبية لاختبار نص الملخّص…",
+    "TEST_RUN": "تشغيل الاختبار",
+    "TEST_RUNNING": "جارٍ التشغيل…",
+    "TEST_OUTPUT": "مخرجات الذكاء الاصطناعي",
+    "TEST_PREVIOUS": "النتيجة السابقة",
+    "TEST_ERROR": "فشل اختبار الذكاء الاصطناعي. تحقق من النص وحاول مجددًا."
   },
   "BILLING": {
     "FREE_LIMIT_REACHED_TITLE": "تم الوصول إلى حد التجربة المجانية",

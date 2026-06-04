@@ -103,7 +103,18 @@
     "STATUSES_ERROR_EMPTY": "יש להזין סטטוס לפני ההוספה.",
     "STATUSES_ERROR_DUPLICATE": "סטטוס זה כבר קיים ברשימה.",
     "STATUSES_ERROR_MIN_ONE": "נדרש לפחות סטטוס אחד.",
-    "ERROR_ALGORITHM_INVALID": "אלגוריתם חיוג לא נתמך. נתמכים: priority, random, sequential."
+    "ERROR_ALGORITHM_INVALID": "אלגוריתם חיוג לא נתמך. נתמכים: priority, random, sequential.",
+    "GROUP_BASICS": "פרטים בסיסיים",
+    "GROUP_PHONE_NUMBERS": "מספרי טלפון",
+    "GROUP_CALLING_BEHAVIOR": "התנהגות חיוג",
+    "GROUP_LEAD_STATUSES": "סטטוסי ליד",
+    "DESC_PRIMARY_PHONE": "מספר הטלפון הראשי לשיחות יוצאות.",
+    "DESC_SECONDARY_PHONE": "מספר גיבוי — המערכת עוברת אליו לאחר הסף המוגדר.",
+    "DESC_CHANGE_NUMBER_AFTER": "מעבר למספר המשני לאחר מספר זה של שיחות.",
+    "DESC_MAX_CALLS": "הפסקת חיוג ללידים שלא ענו לאחר מספר ניסיונות זה.",
+    "DESC_CALLING_ALGORITHM": "כיצד נבחר הליד הבא: עדיפות (גבוהה קודם), אקראי, או רציף (מלמעלה למטה).",
+    "DESC_COOLDOWN": "דקות המתנה לפני חיוג חוזר לאותו ליד לאחר שיחה שנענתה.",
+    "DESC_RING_TIMEOUT": "שניות צלצול לפני התייחסות לשיחה כלא נענית."
   },
   "CAMPAIGN_OVERVIEW": {
     "BACK_TO_LIST": "חזרה לקמפיינים",
@@ -567,7 +578,16 @@
     "ERROR_TOO_SHORT": "הפרומפט חייב להכיל לפחות 20 תווים.",
     "ERROR_TOO_LONG": "הפרומפט לא יכול לחרוג מ-4000 תווים.",
     "ERROR_EMPTY": "הפרומפט לא יכול להיות ריק.",
-    "CONFIRM_REVERT": "האם אתה בטוח שברצונך לחזור לפרומפט ברירת המחדל? הפרומפט המותאם אישית שלך יימחק."
+    "CONFIRM_REVERT": "האם אתה בטוח שברצונך לחזור לפרומפט ברירת המחדל? הפרומפט המותאם אישית שלך יימחק.",
+    "ADVANCED_TITLE": "מתקדם — פרומפטים של AI (לבעלים בלבד)",
+    "TEST_TITLE": "בדוק את הפרומפט",
+    "TEST_SAMPLE_TRANSCRIPT_PLACEHOLDER": "הדבק תמליל שיחה לדוגמה כדי לבדוק את פרומפט הסיכום…",
+    "TEST_SAMPLE_HISTORY_PLACEHOLDER": "הדבק היסטוריית/שדות ליד לדוגמה כדי לבדוק את פרומפט התדריך…",
+    "TEST_RUN": "הרץ בדיקה",
+    "TEST_RUNNING": "מריץ…",
+    "TEST_OUTPUT": "פלט ה-AI",
+    "TEST_PREVIOUS": "תוצאה קודמת",
+    "TEST_ERROR": "בדיקת ה-AI נכשלה. בדוק את הפרומפט ונסה שוב."
   },
   "BILLING": {
     "FREE_LIMIT_REACHED_TITLE": "הגעת למגבלת הניסיון החינמי",

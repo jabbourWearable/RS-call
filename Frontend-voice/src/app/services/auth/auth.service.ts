@@ -28,6 +28,9 @@ export class AuthService {
     /** True if we have a stored access token */
     readonly isLoggedIn = computed(() => !!this.getAccessToken());
 
+    /** True if the current user's role is 'owner' */
+    readonly isOwner = computed(() => this.currentUser()?.role === 'owner');
+
     // Flips to true once /auth/refresh fails — the interceptor checks this to
     // avoid firing another refresh on every subsequent 401, and pollers listen
     // to signedOut$ to stop their recurring requests.

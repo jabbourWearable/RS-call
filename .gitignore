@@ -70,3 +70,4 @@ redis-plan/
 AWS/
 
 dev.sh
+test.py

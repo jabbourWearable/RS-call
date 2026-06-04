@@ -10,6 +10,9 @@ import {
     CreateCampaignRequest,
     UpdateCampaignRequest,
     UpdateCampaignSettingsRequest,
+    SavePromptsRequest,
+    PromptTestRequest,
+    PromptTestResponse,
 } from './campaign.models';
 
 @Injectable({ providedIn: 'root' })
@@ -73,6 +76,29 @@ export class CampaignService {
     updateSettings(campaignId: string, body: UpdateCampaignSettingsRequest): Observable<CampaignSettings> {
         return this.http.patch<CampaignSettings>(
             `${this.base}/${campaignId}/settings`,
+            body,
+            { withCredentials: true }
+        );
+    }
+
+    // ─── Save / revert AI prompts (owner-only) ───────────────────────────────────
+    // Owner-gated endpoint (feature 035-campaign-prompt-studio). The open
+    // updateSettings() above no longer accepts prompt fields.
+
+    savePrompts(campaignId: string, body: SavePromptsRequest): Observable<CampaignSettings> {
+        return this.http.patch<CampaignSettings>(
+            `${this.base}/${campaignId}/settings/prompts`,
+            body,
+            { withCredentials: true }
+        );
+    }
+
+    // ─── Stateless prompt test (owner studio, feature 035 US3) ───────────────────
+    // Runs a sandbox prompt against sample input; reads/writes no stored data.
+
+    testPrompt(body: PromptTestRequest): Observable<PromptTestResponse> {
+        return this.http.post<PromptTestResponse>(
+            `${this.base}/prompt-test`,
             body,
             { withCredentials: true }
         );

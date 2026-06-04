@@ -107,8 +107,36 @@ export interface UpdateCampaignSettingsRequest {
     cooldown_minutes?: number;
     ring_timeout_seconds?: number;
     campaign_status?: CampaignStatusConfig;
+}
+
+// AI prompt overrides are owner-only and travel through a separate endpoint
+// (PATCH /campaigns/{id}/settings/prompts) — feature 035-campaign-prompt-studio.
+// Mirrors the backend CampaignPromptsUpdateRequest. Revert wins over override.
+export interface SavePromptsRequest {
     summary_prompt_override?: string | null;
     revert_summary_prompt?: boolean;
     briefing_prompt_override?: string | null;
     revert_briefing_prompt?: boolean;
+}
+
+// ─── Inline prompt testing studio (feature 035 US3) ──────────────────────────
+// Mirrors the backend PromptTest models on POST /campaigns/prompt-test.
+
+export type PromptType = 'summary' | 'briefing';
+
+export interface PromptTestRequest {
+    prompt_type: PromptType;
+    prompt_text: string;
+    sample_input: string;
+    campaign_id?: string;
+}
+
+export interface PromptTestResponse {
+    prompt_type: PromptType;
+    status: 'success' | 'error';
+    summary_sections?: { [key: string]: unknown } | null;
+    output_text?: string | null;
+    input_tokens?: number | null;
+    output_tokens?: number | null;
+    error?: string | null;
 }
