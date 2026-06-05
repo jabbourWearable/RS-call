@@ -391,12 +391,16 @@ class CallService:
                             if call.duration else ""
                         )
 
-                        # Plan gate (feature 032, FR-008): Basic orgs get no AI
-                        # summary. Free + Pro proceed.
+                        # Plan gate (feature 032) + Free-minute cap (feature 036):
+                        # skip the AI summary when the plan disallows it OR when a
+                        # Free org has exhausted its 30 free minutes (AI paused).
                         _plan = (await db.execute(
                             select(Organization.plan).where(Organization.org_id == call.org_id)
                         )).scalar()
-                        if not plans.allows_summary(_plan):
+                        _summary_blocked = not plans.allows_summary(_plan)
+                        if not _summary_blocked:
+                            _summary_blocked = await plan_service.ai_blocked_for_org_id(db, call.org_id)
+                        if _summary_blocked:
                             analysis.summary_status = "skipped"
                         else:
                             analysis.summary_status = "generating"

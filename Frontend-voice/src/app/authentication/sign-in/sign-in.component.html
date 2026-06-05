@@ -1,8 +1,8 @@
 <!-- Sign In -->
-<div class="relative bg-white dark:bg-[#0a0e19] py-[60px] md:py-[80px] lg:py-[135px]">
+<div class="relative min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0a0e19] px-[16px] py-[80px] md:px-[24px]">
 
     <!-- Top Controls: Language Switcher + Light/Dark Toggle -->
-    <div class="absolute top-[20px] md:top-[25px] ltr:right-[20px] rtl:left-[20px] ltr:md:right-[25px] rtl:md:left-[25px] flex items-center gap-[14px] z-50">
+    <div class="absolute top-[20px] md:top-[25px] ltr:right-[20px] rtl:left-[20px] ltr:md:right-[28px] rtl:md:left-[28px] flex items-center gap-[14px] z-50">
 
         <!-- Language Switcher -->
         <div class="relative lang-menu-wrapper">
@@ -37,84 +37,120 @@
             <i class="material-symbols-outlined !text-[22px]">light_mode</i>
         </button>
     </div>
-    <div class="mx-auto px-[12.5px] md:max-w-[720px] lg:max-w-[960px] xl:max-w-[1255px]">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-[25px] items-center">
-            <div class="xl:ltr:-mr-[25px] xl:rtl:-ml-[25px] 2xl:ltr:-mr-[45px] 2xl:rtl:-ml-[45px] rounded-[25px] order-2 lg:order-1">
-                <img src="images/sign-in.jpg" alt="sign-in-image" class="rounded-[25px]">
+
+    <!-- Auth Card -->
+    <div class="w-full max-w-[1080px] grid grid-cols-1 lg:grid-cols-2 bg-white dark:bg-[#0c1427] rounded-[24px] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] border border-gray-100 dark:border-[#172036] overflow-hidden">
+
+        <!-- Image Panel (decorative, hidden on small screens) -->
+        <div class="relative hidden lg:block order-2 lg:order-1 min-h-[600px]">
+            <img
+                src="images/properties/property5.jpg"
+                alt="A modern home"
+                class="absolute inset-0 w-full h-full object-cover"
+            >
+            <!-- Gradient overlay for readable text -->
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/10"></div>
+
+            <!-- Brand mark -->
+            <img src="images/white-logo-big.svg" alt="logo" class="absolute top-[36px] ltr:left-[40px] rtl:right-[40px] h-[34px] w-auto">
+
+            <!-- Tagline -->
+            <div class="absolute bottom-0 inset-x-0 p-[40px] text-white">
+                <h2 class="!text-white !font-semibold !text-[26px] !leading-snug !mb-[10px]">
+                    {{ 'SIGN_IN.PANEL_TITLE' | translate }}
+                </h2>
+                <p class="text-white/80 text-md leading-relaxed max-w-[420px]">
+                    {{ 'SIGN_IN.PANEL_SUBTITLE' | translate }}
+                </p>
             </div>
-            <div class="xl:ltr:pl-[90px] xl:rtl:pr-[90px] 2xl:ltr:pl-[120px] 2xl:rtl:pr-[120px] order-1 lg:order-2">
-                <img src="images/logo-big.svg" alt="logo" class="inline-block dark:hidden">
-                <img src="images/white-logo-big.svg" alt="logo" class="hidden dark:inline-block">
-                <div class="my-[17px] md:my-[25px]">
-                    <h1 class="!font-semibold !text-[22px] md:!text-xl lg:!text-2xl !mb-[5px] md:!mb-[7px]">
+        </div>
+
+        <!-- Form Panel -->
+        <div class="order-1 lg:order-2 flex flex-col justify-center px-[26px] py-[40px] sm:px-[40px] md:px-[52px] lg:px-[56px]">
+            <div class="w-full max-w-[420px] mx-auto">
+
+                <!-- Logo (mobile/light + dark) -->
+                <img src="images/logo-big.svg" alt="logo" class="inline-block dark:hidden h-[38px] w-auto lg:hidden">
+                <img src="images/white-logo-big.svg" alt="logo" class="hidden dark:inline-block h-[38px] w-auto dark:lg:hidden">
+
+                <div class="mt-[18px] lg:mt-0 mb-[22px] md:mb-[28px]">
+                    <h1 class="!font-bold !text-[24px] md:!text-[28px] !mb-[6px]">
                         {{ 'SIGN_IN.TITLE' | translate }}
                     </h1>
-                    <p class="font-medium lg:text-md text-[#445164] dark:text-gray-400">
+                    <p class="font-medium text-md text-[#445164] dark:text-gray-400">
                         {{ 'SIGN_IN.WELCOME' | translate }}
                     </p>
                 </div>
+
                 <!-- Sign-in form -->
                 <form (ngSubmit)="onSubmit()" #signInForm="ngForm">
-                <div class="mb-[15px] relative">
-                    <label class="mb-[10px] md:mb-[12px] text-black dark:text-white font-medium block">
-                        {{ 'SIGN_IN.EMAIL_LABEL' | translate }}
-                    </label>
-                    <input
-                        type="email"
-                        [(ngModel)]="email"
-                        name="email"
-                        class="h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500"
-                        [placeholder]="'SIGN_IN.EMAIL_PLACEHOLDER' | translate"
-                    >
-                </div>
-                <div class="mb-[15px] relative" id="passwordHideShow">
-                    <label class="mb-[10px] md:mb-[12px] text-black dark:text-white font-medium block">
-                        {{ 'SIGN_IN.PASSWORD_LABEL' | translate }}
-                    </label>
-                    <input
-                        [type]="isPasswordVisible ? 'text' : 'password'"
-                        [(ngModel)]="password"
-                        name="password"
-                        class="h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] px-[17px] block w-full outline-0 transition-all placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-primary-500"
-                        id="password"
-                        [placeholder]="'SIGN_IN.PASSWORD_PLACEHOLDER' | translate"
-                    >
-                    <button class="absolute text-lg ltr:right-[20px] rtl:left-[20px] bottom-[12px] transition-all hover:text-primary-500" (click)="togglePasswordVisibility()" type="button">
-                        <i [ngClass]="isPasswordVisible ? 'ri-eye-line' : 'ri-eye-off-line'"></i>
-                    </button>
-                </div>
-
-                <!-- Error Message -->
-                @if (errorMessage) {
-                    <div class="mb-[15px] flex items-center gap-[8px] text-red-500 text-sm bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md px-[14px] py-[10px]">
-                        <i class="material-symbols-outlined !text-[18px]">error</i>
-                        <span>{{ errorMessage }}</span>
+                    <div class="mb-[16px] relative">
+                        <label class="mb-[8px] text-black dark:text-white font-medium block text-sm">
+                            {{ 'SIGN_IN.EMAIL_LABEL' | translate }}
+                        </label>
+                        <input
+                            type="email"
+                            [(ngModel)]="email"
+                            name="email"
+                            autocomplete="email"
+                            class="h-[52px] rounded-[10px] text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] px-[16px] block w-full outline-0 transition-all placeholder:text-gray-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                            [placeholder]="'SIGN_IN.EMAIL_PLACEHOLDER' | translate"
+                        >
                     </div>
-                }
 
-                <a routerLink="/authentication/forgot-password" [state]="{ email: email }" class="inline-block text-primary-500 transition-all font-semibold hover:underline">
-                    {{ 'SIGN_IN.FORGOT_PASSWORD' | translate }}
-                </a>
-                <button
-                    type="submit"
-                    [disabled]="isLoading"
-                    class="md:text-md block w-full text-center transition-all rounded-md font-medium mt-[20px] md:mt-[25px] py-[12px] px-[25px] text-white bg-primary-500 hover:bg-primary-400 disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                    <span class="flex items-center justify-center gap-[5px]">
-                        @if (isLoading) {
-                            <i class="material-symbols-outlined animate-spin !text-[20px]">progress_activity</i>
-                            {{ 'SIGN_IN.LOADING' | translate }}
-                        } @else {
-                            <i class="material-symbols-outlined">login</i>
-                            {{ 'SIGN_IN.BUTTON' | translate }}
-                        }
-                    </span>
-                </button>
-                <p class="mt-[15px] md:mt-[20px]">
-                    <a routerLink="/authentication/sign-up" class="text-primary-500 transition-all font-semibold hover:underline">
-                        {{ 'AUTH_WHATSAPP.NEED_ACCOUNT_CTA' | translate }}
-                    </a>
-                </p>
+                    <div class="mb-[16px] relative" id="passwordHideShow">
+                        <label class="mb-[8px] text-black dark:text-white font-medium block text-sm">
+                            {{ 'SIGN_IN.PASSWORD_LABEL' | translate }}
+                        </label>
+                        <input
+                            [type]="isPasswordVisible ? 'text' : 'password'"
+                            [(ngModel)]="password"
+                            name="password"
+                            autocomplete="current-password"
+                            class="h-[52px] rounded-[10px] text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] ltr:pl-[16px] ltr:pr-[48px] rtl:pr-[16px] rtl:pl-[48px] block w-full outline-0 transition-all placeholder:text-gray-400 focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                            id="password"
+                            [placeholder]="'SIGN_IN.PASSWORD_PLACEHOLDER' | translate"
+                        >
+                        <button class="absolute text-lg ltr:right-[16px] rtl:left-[16px] bottom-[14px] text-gray-400 transition-all hover:text-primary-500" (click)="togglePasswordVisibility()" type="button">
+                            <i [ngClass]="isPasswordVisible ? 'ri-eye-line' : 'ri-eye-off-line'"></i>
+                        </button>
+                    </div>
+
+                    <!-- Error Message -->
+                    @if (errorMessage) {
+                        <div class="mb-[16px] flex items-center gap-[8px] text-red-500 text-sm bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-[10px] px-[14px] py-[10px]">
+                            <i class="material-symbols-outlined !text-[18px]">error</i>
+                            <span>{{ errorMessage }}</span>
+                        </div>
+                    }
+
+                    <div class="ltr:text-right rtl:text-left -mt-[2px]">
+                        <a routerLink="/authentication/forgot-password" [state]="{ email: email }" class="inline-block text-primary-500 transition-all text-sm font-semibold hover:underline">
+                            {{ 'SIGN_IN.FORGOT_PASSWORD' | translate }}
+                        </a>
+                    </div>
+
+                    <button
+                        type="submit"
+                        [disabled]="isLoading"
+                        class="md:text-md block w-full text-center transition-all rounded-[10px] font-semibold mt-[20px] py-[14px] px-[25px] text-white bg-primary-500 hover:bg-primary-400 disabled:opacity-60 disabled:cursor-not-allowed shadow-[0_8px_20px_-8px_rgba(0,0,0,0.3)]"
+                    >
+                        <span class="flex items-center justify-center gap-[6px]">
+                            @if (isLoading) {
+                                <i class="material-symbols-outlined animate-spin !text-[20px]">progress_activity</i>
+                                {{ 'SIGN_IN.LOADING' | translate }}
+                            } @else {
+                                <i class="material-symbols-outlined !text-[20px]">login</i>
+                                {{ 'SIGN_IN.BUTTON' | translate }}
+                            }
+                        </span>
+                    </button>
+
+                    <p class="mt-[20px] text-center text-sm text-[#445164] dark:text-gray-400">
+                        <a routerLink="/authentication/sign-up" class="text-primary-500 transition-all font-semibold hover:underline">
+                            {{ 'AUTH_WHATSAPP.NEED_ACCOUNT_CTA' | translate }}
+                        </a>
+                    </p>
                 </form>
             </div>
         </div>

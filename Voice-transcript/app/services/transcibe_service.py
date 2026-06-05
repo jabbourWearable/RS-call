@@ -228,10 +228,19 @@ class TranscribeService:
                             select(_Org.plan).where(_Org.org_id == call_row.org_id)
                         )).scalar()
 
-                    if not plans.allows_summary(summary_plan):
+                    # Plan gate (feature 032) + Free-minute cap (feature 036):
+                    # skip the AI summary when the plan disallows it OR when a
+                    # Free org has exhausted its 30 free minutes (AI paused).
+                    from app.services import plan_service as _plan_service
+                    summary_blocked = not plans.allows_summary(summary_plan)
+                    if not summary_blocked and call_row is not None:
+                        summary_blocked = await _plan_service.ai_blocked_for_org_id(
+                            db, call_row.org_id
+                        )
+                    if summary_blocked:
                         analysis.summary_status = "skipped"
                         analysis.updated_at = datetime.utcnow()
-                        print("⏭️ AI summary skipped — plan has no AI summaries")
+                        print("⏭️ AI summary skipped — plan/usage does not allow AI")
                     else:
                         analysis.summary_status = "generating"
                         await db.flush()

@@ -11,7 +11,9 @@
     "LOADING": "Signing in...",
     "ERROR_REQUIRED": "Please enter your email and password.",
     "ERROR_INVALID": "Invalid email or password. Please try again.",
-    "ERROR_GENERIC": "Something went wrong. Please try again later."
+    "ERROR_GENERIC": "Something went wrong. Please try again later.",
+    "PANEL_TITLE": "Close more deals, faster.",
+    "PANEL_SUBTITLE": "Kolligent brings your calls, leads, and market insights together in one place."
   },
   "AUTH_WHATSAPP": {
     "NEED_ACCOUNT_CTA": "Need an account? Contact us on WhatsApp",
@@ -448,6 +450,7 @@
       "CREATE_BUTTON": "Create brief",
       "REGENERATE_BUTTON": "Regenerate",
       "GENERATING": "Generating briefing…",
+      "GENERATING_MARKET": "Analyzing market data…",
       "ERROR_TEXT": "Failed to generate briefing. Try again.",
       "REGENERATE_ERROR": "Couldn't regenerate — keeping the current briefing.",
       "GENERATED_AT": "Generated",
@@ -481,6 +484,9 @@
     "SECTION_ORG": "Organization",
     "FIELD_ORG_NAME": "Organization Name",
     "FIELD_BUSINESS_TYPE": "Business Type",
+    "BUS_TYPE_AGENCY": "Agency",
+    "BUS_TYPE_REAL_ESTATE": "Real Estate",
+    "BUS_TYPE_OTHER": "Other",
     "FIELD_PLAN": "Plan",
     "FIELD_PLAN_LOCKED": "Locked — contact support to upgrade",
     "BTN_SAVE": "Save Changes",

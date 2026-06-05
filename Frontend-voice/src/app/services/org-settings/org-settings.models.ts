@@ -1,11 +1,18 @@
 /** Subscription plan tiers (feature 032-subscription-plan-tiers). */
 export type PlanTier = 'free' | 'pro';
 
+/** Organization business type (feature 036-realestate-market-briefing).
+ *  Only `real_estate` orgs get the market-aware lead briefing. */
+export type BusinessType = 'agency' | 'real_estate' | 'other';
+
+/** All selectable business types, in display order. */
+export const BUSINESS_TYPES: BusinessType[] = ['agency', 'real_estate', 'other'];
+
 export interface OrgSettings {
     org_id: string;
     org_name: string;
     plan: PlanTier;
-    bus_type: string | null;
+    bus_type: BusinessType | null;
     max_phone_numbers: number;
     num_agents: number;
     /** IANA timezone identifier, e.g. "Asia/Jerusalem", "UTC". */
@@ -22,7 +29,7 @@ export interface OrgSettings {
 
 export interface OrgSettingsUpdate {
     org_name?: string;
-    bus_type?: string | null;
+    bus_type?: BusinessType | null;
     max_phone_numbers?: number;
     /**
      * Sending this field flips `timezone_is_default` to false server-side,

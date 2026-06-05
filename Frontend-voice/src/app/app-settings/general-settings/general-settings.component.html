@@ -105,16 +105,18 @@
                 {{ 'APP_SETTINGS.FIELD_BUSINESS_TYPE' | translate }}
             </label>
             @if (isEditing) {
-                <input
-                    type="text"
+                <select
                     [(ngModel)]="editBusType"
                     name="busType"
-                    class="h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] px-[17px] block w-full outline-0 transition-all focus:border-primary-500"
-                />
+                    class="h-[55px] rounded-md text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] px-[17px] block w-full outline-0 transition-all focus:border-primary-500">
+                    @for (bt of businessTypes; track bt) {
+                        <option [value]="bt">{{ businessTypeLabel(bt) | translate }}</option>
+                    }
+                </select>
             } @else {
                 <input
                     type="text"
-                    [value]="settings.bus_type || '—'"
+                    [value]="businessTypeLabel(settings.bus_type) | translate"
                     readonly
                     class="h-[55px] rounded-md text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#0d1628] px-[17px] block w-full outline-0 cursor-default"
                 />
