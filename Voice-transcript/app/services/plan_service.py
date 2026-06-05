@@ -114,6 +114,52 @@ async def assert_can_start_call(db: AsyncSession, org: Organization) -> None:
         )
 
 
+async def free_minutes_exhausted(db: AsyncSession, org: Organization) -> bool:
+    """True when a Free org has used its full calling allowance.
+
+    Past the cap, AI features (lead briefings AND call summaries) are paused
+    (feature 036-realestate-market-briefing). Always False for paid plans
+    (unlimited minutes)."""
+    if not plans.is_free(org.plan):
+        return False
+    usage = await free_usage(db, org)
+    return usage["used"] >= usage["allowance"]
+
+
+async def assert_ai_allowed(db: AsyncSession, org: Organization) -> None:
+    """Raise 403 FREE_PLAN_LIMIT_REACHED when a Free org has exhausted its free
+    minutes. AI is available to Free orgs until the 30-minute cap, then paused
+    until they upgrade or the period resets. No-op for paid plans (feature 036).
+    Mirrors ``assert_can_start_call`` so AI and calls share one cap."""
+    if not await free_minutes_exhausted(db, org):
+        return
+    usage = await free_usage(db, org)
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={
+            "code": "FREE_PLAN_LIMIT_REACHED",
+            "message": (
+                f"Free plan {usage['allowance']}-minute allowance reached; "
+                f"AI features are paused. Upgrade to continue."
+            ),
+            "free_call_minutes_allowance": usage["allowance"],
+            "free_minutes_used": usage["used"],
+        },
+    )
+
+
+async def ai_blocked_for_org_id(db: AsyncSession, org_id: UUID) -> bool:
+    """Boolean variant for background/post-call paths that hold only an org_id
+    (e.g. AI call-summary generation). Loads the org and returns whether AI is
+    currently paused for it (feature 036). False if the org can't be found."""
+    org = (
+        await db.execute(select(Organization).where(Organization.org_id == org_id))
+    ).scalars().first()
+    if org is None:
+        return False
+    return await free_minutes_exhausted(db, org)
+
+
 async def get_org_plan(db: AsyncSession, org_id: UUID) -> str:
     """Return the normalized plan string for an org (unknown/missing → free)."""
     result = await db.execute(

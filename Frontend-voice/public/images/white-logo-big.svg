@@ -1,4 +1,12 @@
 <svg width="178" height="38" viewBox="0 0 178 38" fill="none" xmlns="http://www.w3.org/2000/svg">
-<circle cx="19" cy="19" r="16" fill="#605DFF"/>
-<text x="44" y="27" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="white">Kolligent</text>
+  <defs>
+    <linearGradient id="kg" gradientUnits="userSpaceOnUse" x1="12" y1="102" x2="128" y2="16">
+      <stop offset="0" stop-color="#605DFF"/><stop offset="0.55" stop-color="#7A45EF"/><stop offset="1" stop-color="#9135E8"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(1.5 -0.8) scale(0.333)">
+    <path d="M 14 98 C 22 98 24 62 32 62 S 42 94 48 94 S 58 54 64 54 S 78 86 82 82 S 106 40 116 30" fill="none" stroke="url(#kg)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 131.6 14.4 L 124.5 44.1 L 101.9 21.5 Z" fill="url(#kg)"/>
+  </g>
+  <text x="52" y="27" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" letter-spacing="-0.9" fill="#ffffff">Kolligent</text>
 </svg>

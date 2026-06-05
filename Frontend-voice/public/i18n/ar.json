@@ -11,7 +11,9 @@
     "LOADING": "جارٍ تسجيل الدخول...",
     "ERROR_REQUIRED": "يرجى إدخال البريد الإلكتروني وكلمة المرور.",
     "ERROR_INVALID": "البريد الإلكتروني أو كلمة المرور غير صحيحة. يرجى المحاولة مجدداً.",
-    "ERROR_GENERIC": "حدث خطأ ما. يرجى المحاولة لاحقاً."
+    "ERROR_GENERIC": "حدث خطأ ما. يرجى المحاولة لاحقاً.",
+    "PANEL_TITLE": "أبرم المزيد من الصفقات، بشكل أسرع.",
+    "PANEL_SUBTITLE": "تجمع Kolligent مكالماتك وعملاءك ورؤى السوق في مكان واحد."
   },
   "AUTH_WHATSAPP": {
     "NEED_ACCOUNT_CTA": "بحاجة لحساب؟ تواصل معنا على واتساب",
@@ -447,6 +449,7 @@
       "CREATE_BUTTON": "أنشئ الملخّص",
       "REGENERATE_BUTTON": "إعادة إنشاء",
       "GENERATING": "جارٍ إنشاء الملخّص…",
+      "GENERATING_MARKET": "جارٍ تحليل بيانات السوق…",
       "ERROR_TEXT": "تعذّر إنشاء الملخّص. حاول مجددًا.",
       "REGENERATE_ERROR": "تعذّرت إعادة الإنشاء — تم الإبقاء على الملخّص الحالي.",
       "GENERATED_AT": "أُنشئ",
@@ -480,6 +483,9 @@
     "SECTION_ORG": "المؤسسة",
     "FIELD_ORG_NAME": "اسم المؤسسة",
     "FIELD_BUSINESS_TYPE": "نوع النشاط التجاري",
+    "BUS_TYPE_AGENCY": "وكالة",
+    "BUS_TYPE_REAL_ESTATE": "عقارات",
+    "BUS_TYPE_OTHER": "أخرى",
     "FIELD_PLAN": "الخطة",
     "FIELD_PLAN_LOCKED": "مقفل — تواصل مع الدعم للترقية",
     "BTN_SAVE": "حفظ التغييرات",

@@ -101,9 +101,17 @@
             <!-- AI brief section — only when the agent asked for one -->
             <div class="mt-[10px] pt-[10px] border-t border-gray-50 dark:border-[#172036]">
                 @if (isBriefingGenerating) {
-                    <div class="flex items-center gap-[8px] text-sm text-gray-600 dark:text-gray-300">
-                        <i class="material-symbols-outlined !text-[18px] animate-spin">progress_activity</i>
-                        <span>{{ 'LEAD_MANAGEMENT.BRIEFING.GENERATING' | translate }}</span>
+                    <div dir="rtl" class="flex flex-col gap-[10px]" aria-live="polite" aria-busy="true">
+                        <div class="flex items-center gap-[8px] text-sm text-primary-600 dark:text-primary-300">
+                            <i class="material-symbols-outlined !text-[18px] animate-spin">progress_activity</i>
+                            <span>{{ briefingGeneratingLabel | translate }}</span>
+                        </div>
+                        <!-- Animated skeleton placeholder while the briefing is built (FR-019) -->
+                        <div class="space-y-[6px]">
+                            <div class="h-[10px] w-[90%] rounded bg-gray-100 dark:bg-[#172036] animate-pulse"></div>
+                            <div class="h-[10px] w-[75%] rounded bg-gray-100 dark:bg-[#172036] animate-pulse [animation-delay:150ms]"></div>
+                            <div class="h-[10px] w-[55%] rounded bg-gray-100 dark:bg-[#172036] animate-pulse [animation-delay:300ms]"></div>
+                        </div>
                     </div>
                 } @else if (briefing) {
                     <p

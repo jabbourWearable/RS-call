@@ -6,7 +6,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../services/auth/auth.service';
 import { OrgSettingsService } from '../../services/org-settings/org-settings.service';
-import { OrgSettings } from '../../services/org-settings/org-settings.models';
+import { BUSINESS_TYPES, BusinessType, OrgSettings } from '../../services/org-settings/org-settings.models';
 import { TimezoneService } from '../../services/timezone/timezone.service';
 import { WhatsappLinkService } from '../../services/whatsapp/whatsapp-link.service';
 
@@ -31,8 +31,22 @@ export class GeneralSettingsComponent implements OnInit {
 
     isEditing = false;
     editOrgName = '';
-    editBusType = '';
+    editBusType: BusinessType = 'other';
     editTimezone = '';
+
+    /** Selectable business types (feature 036) + their i18n label keys. */
+    readonly businessTypes = BUSINESS_TYPES;
+
+    businessTypeLabel(value: string | null | undefined): string {
+        switch (value) {
+            case 'agency':
+                return 'APP_SETTINGS.BUS_TYPE_AGENCY';
+            case 'real_estate':
+                return 'APP_SETTINGS.BUS_TYPE_REAL_ESTATE';
+            default:
+                return 'APP_SETTINGS.BUS_TYPE_OTHER';
+        }
+    }
     validationError = '';
     isSaving = false;
 
@@ -71,7 +85,7 @@ export class GeneralSettingsComponent implements OnInit {
     enterEdit(): void {
         if (!this.settings || !this.isAdmin()) return;
         this.editOrgName = this.settings.org_name;
-        this.editBusType = this.settings.bus_type ?? '';
+        this.editBusType = this.settings.bus_type ?? 'other';
         this.editTimezone = this.settings.timezone;
         this.validationError = '';
         this.isEditing = true;
@@ -108,7 +122,7 @@ export class GeneralSettingsComponent implements OnInit {
         this.orgSettingsService
             .update({
                 org_name: orgName,
-                bus_type: this.editBusType.trim() || null,
+                bus_type: this.editBusType,
                 // Always send the timezone field so the backend flips
                 // `timezone_is_default` off (US3-AC2) — even when the value
                 // equals the current default.

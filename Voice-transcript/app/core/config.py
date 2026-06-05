@@ -60,6 +60,17 @@ class Settings(BaseSettings):
     # switching to horizontal-scale operation.
     WORKERS: int = 1
 
+    # Real-estate market comparables (feature 036-realestate-market-briefing).
+    # Public Israeli govmap.gov.il deals API used to ground Real-Estate lead
+    # briefings in recent nearby transactions. No secret — a public endpoint.
+    # GOVMAP_TIMEOUT_SECONDS is the hard wall-clock ceiling for the whole
+    # multi-request lookup (FR-017); on timeout the briefing degrades to a
+    # non-market briefing. Same values in dev and prod.
+    GOVMAP_BASE_URL: str = "https://www.govmap.gov.il/api"
+    GOVMAP_TIMEOUT_SECONDS: float = 5.0
+    GOVMAP_RADIUS_METERS: int = 100
+    GOVMAP_MAX_DEALS: int = 40
+
     class Config:
         env_file = ".env"
         extra = "ignore"

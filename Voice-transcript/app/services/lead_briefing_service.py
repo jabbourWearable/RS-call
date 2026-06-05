@@ -22,15 +22,16 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core import plans
+from app.core import business_types, plans
 from app.integrations.llm_client import LLMClient
 from app.models.base import Campaign, CampaignSettings, Lead, LeadBriefing, Organization, User
-from app.services import timezone_service
+from app.services import market_comparables_service, plan_service, timezone_service
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_BRIEFING_PROMPT_VERSION = "default-v1"
 CAMPAIGN_CUSTOM_PROMPT_VERSION = "campaign-custom"
+REALESTATE_BRIEFING_PROMPT_VERSION = "realestate-default-v1"
 
 DEFAULT_BRIEFING_PROMPT = """\
 אתה עוזר למוקדן ישראלי בחברה שמתקשרת לבעלי נכסים שמעוניינים למכור או להשכיר
@@ -43,6 +44,29 @@ DEFAULT_BRIEFING_PROMPT = """\
 אל תמציא מידע שלא קיים בנתונים. אם יש מעט מידע, אמור זאת בקצרה.
 אין להזכיר שיחות קודמות או תמלילי שיחות — אלה אינם מסופקים.
 החזר רק את הפסקה עצמה, ללא כותרות וללא פורמט נוסף.
+"""
+
+DEFAULT_REALESTATE_BRIEFING_PROMPT = """\
+אתה אנליסט נדל"ן שמכין מתווך ישראלי לקראת שיחת טלפון יוצאת לבעל נכס. הליד הוא *בעל
+הנכס* (לא קונה), והמטרה של המתווך היא לקבל בלעדיות על שיווק הנכס ולבנות אמון.
+קיבלת את נתוני הליד בפורמט JSON, ולרוב גם בלוק "נתוני שוק" עם עסקאות נדל"ן אמיתיות
+מהאזור. הפק תדריך קצר בעברית למתווך — לא תסריט שיחה מלא, ובשום אופן אל תציע לליד לקנות
+את הנכס של עצמו. בנה ארבעה חלקים קצרים, כל אחד בשורה נפרדת עם התווית שלו:
+הליד: מי בעל הנכס ומה הוא מציע — סוג נכס, חדרים, מ"ר, מיקום, מחיר מבוקש ותנאים
+(מכירה/השכרה, גמישות). משפט אחד.
+ניתוח שוק: השווה את הנכס של הליד לעסקאות שבבלוק "נתוני שוק" — בחר 1–3 השוואות
+רלוונטיות (לפי חדרים, מ"ר, סוג וקרבה) וקבע אם המחיר המבוקש ריאלי, גבוה או נמוך ביחס
+לשוק ובכמה (ציין מספרים). בסס כל מספר אך ורק על העסקאות שסופקו; אל תמציא. אם אין נתוני
+שוק או שהם חלקיים — אמור זאת בקצרה.
+זוויות לשיחה: 2–3 נקודות קונקרטיות שיעזרו למתווך לבסס אמון ולשכנע את בעל הנכס לתת
+בלעדיות (למשל פער בין המחיר המבוקש לעסקאות בפועל, הערך של שיווק בלעדי ומקצועי, היכרות
+עם האזור). גזור אותן מהנתונים.
+פתיחת שיחה: משפט פתיחה אחד בגוף ראשון שהמתווך יכול לומר בתחילת השיחה, שמוביל באופן
+טבעי לשיחה על בלעדיות — מבלי ללחוץ.
+כתוב את שלושת החלקים הראשונים בגוף שלישי, ענייני ותמציתי, ללא מרכאות וללא ציטוט בשם
+הליד; רק "פתיחת שיחה" נכתבת בגוף ראשון. שמור על קיצור — משפט עד שניים לכל חלק.
+אל תמציא מידע שלא קיים בנתונים. אין להזכיר שיחות קודמות או תמלילים. החזר רק את ארבעת
+החלקים, ללא הקדמה ומבלי לחזור על ההנחיות.
 """
 
 MAX_INPUT_CHARS = 6000
@@ -156,48 +180,86 @@ async def create_or_regenerate_briefing(
             detail="Lead has no associated campaign",
         )
 
-    # Plan gate: lead briefings are a Pro-only AI feature (feature 032, FR-009).
-    # Free and Basic orgs are refused; previously generated briefings are never
-    # deleted on a downgrade.
-    org_plan_result = await session.execute(
-        select(Organization.plan).where(Organization.org_id == current_user.org_id)
-    )
-    if not plans.allows_briefing(org_plan_result.scalar()):
+    # AI gate (feature 036): briefings are available on BOTH Free and Pro. A
+    # Free org may brief while it still has calling minutes; once its 30-minute
+    # allowance is exhausted, AI features are paused (assert_ai_allowed → 403
+    # FREE_PLAN_LIMIT_REACHED). Pro is unlimited. The capability flag is a
+    # future-proof coarse gate (both plans are AI-capable today). Previously
+    # generated briefings are never deleted on a downgrade.
+    org = (
+        await session.execute(
+            select(Organization).where(Organization.org_id == current_user.org_id)
+        )
+    ).scalar_one_or_none()
+    if org is None or not plans.allows_briefing(org.plan):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
-                "code": "BRIEFING_REQUIRES_PRO",
-                "message": "Lead briefings are available on the Pro plan.",
+                "code": "BRIEFING_NOT_AVAILABLE",
+                "message": "Lead briefings are not available for this organization.",
             },
         )
+    await plan_service.assert_ai_allowed(session, org)
+
+    # Org timezone (so payload timestamps match the agent's UI — FR-005a) and
+    # business type (which routes the briefing — feature 036), from the org
+    # already loaded above.
+    org_tz = org.timezone or "Asia/Jerusalem"
+    is_real_estate = business_types.is_real_estate(org.bus_type)
 
     settings: Optional[CampaignSettings] = campaign.settings
     override = settings.briefing_prompt_override if settings is not None else None
 
+    # Prompt resolution: campaign override wins; otherwise the Real-Estate org
+    # default is the new market-aware prompt, and Agency/Other keep the legacy
+    # default (feature 036 FR-005/FR-006/FR-020).
     if override and override.strip():
         effective_prompt = override.strip()
         prompt_version = CAMPAIGN_CUSTOM_PROMPT_VERSION
+    elif is_real_estate:
+        effective_prompt = DEFAULT_REALESTATE_BRIEFING_PROMPT
+        prompt_version = REALESTATE_BRIEFING_PROMPT_VERSION
     else:
         effective_prompt = DEFAULT_BRIEFING_PROMPT
         prompt_version = DEFAULT_BRIEFING_PROMPT_VERSION
 
-    # Resolve the org timezone so all timestamps in the LLM payload — and any
-    # times the model surfaces in the briefing — match what the agent sees in
-    # the UI (FR-005a, FR-012).
-    org_tz_result = await session.execute(
-        select(Organization.timezone).where(Organization.org_id == current_user.org_id)
-    )
-    org_tz = org_tz_result.scalar() or "Asia/Jerusalem"
-
     user_prompt = _build_input_payload(lead, campaign, org_tz)
 
-    client = llm_client or LLMClient(model="fast")
+    # Real-Estate orgs: ground the briefing in real recent comparable
+    # transactions when the lead carries a resolvable property location. The
+    # market block is appended regardless of which prompt is active, so a
+    # campaign override can also reference it (FR-020). When the lead has no
+    # location we skip the external call entirely and append an explicit
+    # no-property note (FR-009/FR-010). The fetch degrades to empty on any
+    # failure/timeout, and build_comparables_block notes that explicitly
+    # (FR-015/FR-016) — the market path never fails the briefing.
+    if is_real_estate:
+        location = market_comparables_service.extract_property_location(lead)
+        if location:
+            deals = await market_comparables_service.get_comparables(location)
+            market_block = market_comparables_service.build_comparables_block(
+                location, deals, org_tz
+            )
+        else:
+            market_block = (
+                "נתוני שוק: לא זוהה נכס או מיקום בנתוני הליד. הפק תקציר כללי על "
+                "סמך נתוני הליד בלבד, וציין במפורש שלא נמצא נכס בליד."
+            )
+        user_prompt = f"{user_prompt}\n\n{market_block}"
+
+    # Briefings use the higher-quality model: the Real-Estate analysis (price
+    # positioning vs comparables) and the legacy summary both benefit from
+    # stronger reasoning, and this is a manual, non-real-time action.
+    client = llm_client or LLMClient(model="quality")
     try:
         raw = client.complete(
             system_prompt=effective_prompt,
             user_prompt=user_prompt,
             temperature=0.3,
-            max_tokens=400,
+            # Real-Estate briefings carry a market analysis + talking points +
+            # an opening line, so they need more room than the legacy paragraph
+            # (the old 400-token cap truncated them mid-sentence).
+            max_tokens=800,
         )
     except Exception as exc:
         logger.exception("Groq briefing generation failed for lead %s", lead_id)

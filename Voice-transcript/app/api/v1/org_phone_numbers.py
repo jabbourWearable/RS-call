@@ -7,6 +7,7 @@ from datetime import datetime
 import re
 
 from app.database import get_session
+from app.core import business_types
 from app.core.dependencies import get_current_user, require_admin
 from app.models.base import User, Organization
 from app.services.org_phone_number_service import OrgPhoneNumberService
@@ -64,6 +65,21 @@ class OrgSettingsUpdateRequest(BaseModel):
         if len(v) < 2 or len(v) > 255:
             raise ValueError("org_name must be between 2 and 255 characters.")
         return v
+
+    @field_validator("bus_type")
+    @classmethod
+    def validate_bus_type(cls, v):
+        """Constrain bus_type to a canonical business type (feature 036).
+
+        Any recognized free-text value is coerced to its canonical form; an
+        unrecognized string maps to ``other``. A non-string payload is rejected
+        with 422. ``None`` means "do not change" and is left as-is.
+        """
+        if v is None:
+            return v
+        if not isinstance(v, str):
+            raise ValueError("bus_type must be a string.")
+        return business_types.normalize(v).value
 
     @field_validator("max_phone_numbers")
     @classmethod
@@ -180,7 +196,9 @@ async def get_org_settings(
         org_id=org.org_id,
         org_name=org.org_name,
         plan=org.plan,
-        bus_type=org.bus_type,
+        # Always surface a canonical business type (feature 036, SC-007) — even
+        # for rows that pre-date the normalization migration.
+        bus_type=business_types.normalize(org.bus_type).value,
         max_phone_numbers=org.max_phone_numbers,
         num_agents=org.num_agents,
         timezone=org.timezone,

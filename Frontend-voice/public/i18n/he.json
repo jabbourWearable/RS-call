@@ -11,7 +11,9 @@
     "LOADING": "מתחבר...",
     "ERROR_REQUIRED": "נא להזין אימייל וסיסמה.",
     "ERROR_INVALID": "אימייל או סיסמה שגויים. נסה שוב.",
-    "ERROR_GENERIC": "משהו השתבש. נסה שוב מאוחר יותר."
+    "ERROR_GENERIC": "משהו השתבש. נסה שוב מאוחר יותר.",
+    "PANEL_TITLE": "סוגרים יותר עסקאות, מהר יותר.",
+    "PANEL_SUBTITLE": "Kolligent מרכזת את השיחות, הלידים ותובנות השוק במקום אחד."
   },
   "AUTH_WHATSAPP": {
     "NEED_ACCOUNT_CTA": "רוצה חשבון? פנה אלינו בוואטסאפ",
@@ -448,6 +450,7 @@
       "CREATE_BUTTON": "צור תקציר",
       "REGENERATE_BUTTON": "צור מחדש",
       "GENERATING": "יוצר תקציר…",
+      "GENERATING_MARKET": "מנתח נתוני שוק…",
       "ERROR_TEXT": "יצירת התקציר נכשלה. נסה שנית.",
       "REGENERATE_ERROR": "היצירה מחדש נכשלה — התקציר הקיים נשמר.",
       "GENERATED_AT": "נוצר",
@@ -481,6 +484,9 @@
     "SECTION_ORG": "ארגון",
     "FIELD_ORG_NAME": "שם הארגון",
     "FIELD_BUSINESS_TYPE": "סוג עסק",
+    "BUS_TYPE_AGENCY": "סוכנות",
+    "BUS_TYPE_REAL_ESTATE": "נדל\"ן",
+    "BUS_TYPE_OTHER": "אחר",
     "FIELD_PLAN": "תוכנית",
     "FIELD_PLAN_LOCKED": "נעול — פנה לתמיכה לשדרוג",
     "BTN_SAVE": "שמור שינויים",

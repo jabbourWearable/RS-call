@@ -16,6 +16,7 @@ from app.core.security import (
     hash_token,
 )
 from app.core.config import settings
+from app.core import business_types
 from app.services.org_phone_number_service import OrgPhoneNumberService
 from app.services import plan_service
 
@@ -53,7 +54,9 @@ class AuthService:
         # sets plan, num_agents, and the Free columns consistently.
         org = Organization(
             org_name=org_name,
-            bus_type=bus_type,
+            # Normalize to a canonical business type (feature 036, FR-003/SC-007)
+            # so every org carries one of agency/real_estate/other.
+            bus_type=business_types.normalize(bus_type).value,
             calls_destination=calls_destination,
             max_phone_numbers=max_phone_numbers,
         )
@@ -213,7 +216,8 @@ class AuthService:
         # allowance (feature 032); a caller-supplied num_agents is ignored.
         org = Organization(
             org_name=payload.org_name,
-            bus_type=payload.bus_type,
+            # Normalize to a canonical business type (feature 036, FR-003/SC-007).
+            bus_type=business_types.normalize(payload.bus_type).value,
             calls_destination=payload.calls_destination,
             max_phone_numbers=getattr(payload, 'max_phone_numbers', 2) or 2,
         )

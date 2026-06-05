@@ -6,8 +6,15 @@ can never drift apart (spec FR-015).
 
 Limits:
     plan   seats   free_minutes   summary   briefing
-    free   2       30             yes       no
+    free   2       30             yes*      yes*
     pro    10      None (∞)       yes       yes
+
+* Free orgs get full AI (summaries + briefings) while they still have free
+  calling minutes; once the 30-minute allowance is exhausted, AI features are
+  paused. That cap is enforced at the call/AI boundary (see
+  ``plan_service.assert_ai_allowed`` / ``free_minutes_exhausted``), NOT via the
+  capability flags below — both plans are AI-capable
+  (feature 036-realestate-market-briefing).
 """
 from enum import Enum
 from typing import Optional
@@ -28,7 +35,9 @@ PLAN_LIMITS = {
         "seat_limit": 2,  # admin/owner + one user
         "free_minutes": FREE_MINUTE_CAP,  # 30, capped
         "summary": True,
-        "briefing": False,
+        # Feature 036: Free is AI-capable; the 30-minute cap (not this flag)
+        # pauses AI once exhausted. See plan_service.assert_ai_allowed.
+        "briefing": True,
     },
     PlanTier.PRO: {
         "seat_limit": 10,

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
@@ -13,7 +13,7 @@ import { LeadBriefing } from '../../services/leads/lead.models';
     templateUrl: './lead-timeline.component.html',
     styleUrls: ['./lead-timeline.component.scss'],
 })
-export class LeadTimelineComponent implements OnChanges {
+export class LeadTimelineComponent implements OnChanges, OnDestroy {
     @Input() lead: LeadManagementItem | null = null;
     @Input() events: TimelineEvent[] = [];
     @Input() callStatus: CallStatusInfo | null = null;
@@ -35,6 +35,37 @@ export class LeadTimelineComponent implements OnChanges {
     briefingError: string | null = null;
     isBriefingCollapsed = false;      // agent can collapse the card to free up timeline space
     private loadedBriefingForLeadId: string | null = null;
+
+    // Animated "generating" caption that rotates while a briefing is produced,
+    // covering the longer market-aware wait for Real-Estate orgs (feature 036
+    // FR-019). Cycles between a generic step and the market-analysis step.
+    private static readonly BRIEFING_CAPTIONS = [
+        'LEAD_MANAGEMENT.BRIEFING.GENERATING',
+        'LEAD_MANAGEMENT.BRIEFING.GENERATING_MARKET',
+    ];
+    briefingGeneratingLabel = LeadTimelineComponent.BRIEFING_CAPTIONS[0];
+    private briefingCaptionTimer: ReturnType<typeof setInterval> | null = null;
+
+    private startBriefingCaptionRotation(): void {
+        this.stopBriefingCaptionRotation();
+        let i = 0;
+        this.briefingGeneratingLabel = LeadTimelineComponent.BRIEFING_CAPTIONS[0];
+        this.briefingCaptionTimer = setInterval(() => {
+            i = (i + 1) % LeadTimelineComponent.BRIEFING_CAPTIONS.length;
+            this.briefingGeneratingLabel = LeadTimelineComponent.BRIEFING_CAPTIONS[i];
+        }, 2000);
+    }
+
+    private stopBriefingCaptionRotation(): void {
+        if (this.briefingCaptionTimer !== null) {
+            clearInterval(this.briefingCaptionTimer);
+            this.briefingCaptionTimer = null;
+        }
+    }
+
+    ngOnDestroy(): void {
+        this.stopBriefingCaptionRotation();
+    }
 
     toggleBriefingCollapsed(): void {
         this.isBriefingCollapsed = !this.isBriefingCollapsed;
@@ -101,13 +132,16 @@ export class LeadTimelineComponent implements OnChanges {
         }
         this.isBriefingGenerating = true;
         this.briefingError = null;
+        this.startBriefingCaptionRotation();
         this.leadService.createOrRegenerateLeadBriefing(leadId).subscribe({
             next: (b) => {
                 this.briefing = b;
                 this.isBriefingGenerating = false;
+                this.stopBriefingCaptionRotation();
             },
             error: () => {
                 this.isBriefingGenerating = false;
+                this.stopBriefingCaptionRotation();
                 this.briefingError = 'LEAD_MANAGEMENT.BRIEFING.ERROR_TEXT';
             },
         });
@@ -120,13 +154,16 @@ export class LeadTimelineComponent implements OnChanges {
         }
         this.isBriefingGenerating = true;
         this.briefingError = null;
+        this.startBriefingCaptionRotation();
         this.leadService.createOrRegenerateLeadBriefing(leadId).subscribe({
             next: (b) => {
                 this.briefing = b;
                 this.isBriefingGenerating = false;
+                this.stopBriefingCaptionRotation();
             },
             error: () => {
                 this.isBriefingGenerating = false;
+                this.stopBriefingCaptionRotation();
                 // Keep the previously-shown briefing visible on regen failure.
                 this.briefingError = 'LEAD_MANAGEMENT.BRIEFING.REGENERATE_ERROR';
             },
