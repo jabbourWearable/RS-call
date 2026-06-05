@@ -252,12 +252,35 @@ async def get_default_summary_prompt(
 
 @router.get("/briefing-prompt/default")
 async def get_default_briefing_prompt(
+    db: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    from app.services.lead_briefing_service import DEFAULT_BRIEFING_PROMPT
+    # Business-type-aware default (feature 036): Real-Estate orgs default to the
+    # market-aware briefing prompt; Agency/Other keep the legacy default. This is
+    # the same prompt the briefing service uses when a campaign has no override,
+    # so the campaign editor shows the correct default for the org.
+    from app.core import business_types
+    from app.models.base import Organization
+    from app.services.lead_briefing_service import (
+        DEFAULT_BRIEFING_PROMPT,
+        DEFAULT_REALESTATE_BRIEFING_PROMPT,
+    )
+
+    bus_type = (
+        await db.execute(
+            select(Organization.bus_type).where(Organization.org_id == current_user.org_id)
+        )
+    ).scalar()
+    default_prompt = (
+        DEFAULT_REALESTATE_BRIEFING_PROMPT
+        if business_types.is_real_estate(bus_type)
+        else DEFAULT_BRIEFING_PROMPT
+    )
     return JSONResponse(
-        content={"default_prompt": DEFAULT_BRIEFING_PROMPT},
-        headers={"Cache-Control": "private, max-age=3600"},
+        content={"default_prompt": default_prompt},
+        # Per-org now (depends on business type) — keep the cache short so a
+        # business-type change is reflected quickly.
+        headers={"Cache-Control": "private, max-age=60"},
     )
 
 
