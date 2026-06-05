@@ -1,6 +1,6 @@
 export const environment = {
     production: false,
-    appUrl: 'http://localhost:4200',
+    appUrl: 'https://app.kolligent.com',
     emailjsServiceId: 'service_kolligent',
     emailjsTemplateId: 'template_4z9pszu',
     emailjsContactTemplateId: 'template_cjhp57n',
