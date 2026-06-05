@@ -30,3 +30,19 @@ export interface OrgSettingsUpdate {
      */
     timezone?: string;
 }
+
+// ─── Org-level default AI prompts (owner-only, feature 035) ──────────────────
+// Served by a separate owner-gated endpoint; a campaign override still wins
+// over these, and clearing one (revert flag) falls back to the system default.
+
+export interface OrgPrompts {
+    summary_prompt_default: string | null;
+    briefing_prompt_default: string | null;
+}
+
+export interface SaveOrgPromptsRequest {
+    summary_prompt_default?: string | null;
+    revert_summary_prompt?: boolean;
+    briefing_prompt_default?: string | null;
+    revert_briefing_prompt?: boolean;
+}

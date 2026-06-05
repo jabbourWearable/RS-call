@@ -7,7 +7,7 @@ from datetime import datetime
 import re
 
 from app.database import get_session
-from app.core.dependencies import get_current_user, require_admin
+from app.core.dependencies import get_current_user, require_admin, require_owner
 from app.models.base import User, Organization
 from app.services.org_phone_number_service import OrgPhoneNumberService
 from app.services import timezone_service
@@ -88,6 +88,51 @@ class OrgSettingsResponse(BaseModel):
     free_call_minutes_allowance: Optional[int] = None
     free_minutes_used: Optional[int] = None
     free_minutes_remaining: Optional[int] = None
+    model_config = {"from_attributes": True}
+    # NOTE: the org-level default AI prompts are intentionally NOT exposed here.
+    # The /settings endpoint is admin-readable, but prompts are owner-only and are
+    # served separately by /settings/prompts (feature 035).
+
+
+def _validate_prompt_default(field: str, v: Optional[str]) -> Optional[str]:
+    """Shared 20–4000 char validation for the org-level default prompts."""
+    if v is None:
+        return v
+    stripped = v.strip()
+    if not stripped:
+        raise ValueError(f"{field} must not be empty.")
+    if len(stripped) < 20:
+        raise ValueError(f"{field} must be at least 20 characters.")
+    if len(stripped) > 4000:
+        raise ValueError(f"{field} must be at most 4000 characters.")
+    return stripped
+
+
+class OrgPromptsUpdateRequest(BaseModel):
+    """Owner-only org-level default AI prompts (feature 035 — customizable output).
+
+    A `revert_*` flag clears the default back to NULL (system default) and wins
+    over a same-request value, mirroring CampaignPromptsUpdateRequest.
+    """
+    summary_prompt_default: Optional[str] = None
+    revert_summary_prompt: Optional[bool] = False
+    briefing_prompt_default: Optional[str] = None
+    revert_briefing_prompt: Optional[bool] = False
+
+    @field_validator("summary_prompt_default")
+    @classmethod
+    def _validate_summary(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_prompt_default("summary_prompt_default", v)
+
+    @field_validator("briefing_prompt_default")
+    @classmethod
+    def _validate_briefing(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_prompt_default("briefing_prompt_default", v)
+
+
+class OrgPromptsResponse(BaseModel):
+    summary_prompt_default: Optional[str] = None
+    briefing_prompt_default: Optional[str] = None
     model_config = {"from_attributes": True}
 
 
@@ -226,3 +271,58 @@ async def update_org_settings(
     await db.commit()
     await db.refresh(org)
     return org
+
+
+async def _get_org_or_404(db: AsyncSession, org_id: UUID) -> Organization:
+    org = (await db.execute(
+        select(Organization).where(Organization.org_id == org_id)
+    )).scalars().first()
+    if not org:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found."
+        )
+    return org
+
+
+@router.get("/settings/prompts", response_model=OrgPromptsResponse)
+async def get_org_prompts(
+    db: AsyncSession = Depends(get_session),
+    current_user: User = Depends(require_owner),     # 🔒 owner only
+):
+    """Return the org-level default AI prompts. Owner-only (feature 035)."""
+    org = await _get_org_or_404(db, current_user.org_id)
+    return OrgPromptsResponse(
+        summary_prompt_default=org.summary_prompt_default,
+        briefing_prompt_default=org.briefing_prompt_default,
+    )
+
+
+@router.patch("/settings/prompts", response_model=OrgPromptsResponse)
+async def update_org_prompts(
+    payload: OrgPromptsUpdateRequest,
+    db: AsyncSession = Depends(get_session),
+    current_user: User = Depends(require_owner),     # 🔒 owner only
+):
+    """Set/clear the org-level default AI prompts. Owner-only (feature 035).
+
+    A campaign override still wins over these; clearing one (revert flag) falls
+    back to the built-in system default.
+    """
+    org = await _get_org_or_404(db, current_user.org_id)
+
+    if payload.revert_summary_prompt:
+        org.summary_prompt_default = None
+    elif payload.summary_prompt_default is not None:
+        org.summary_prompt_default = payload.summary_prompt_default
+
+    if payload.revert_briefing_prompt:
+        org.briefing_prompt_default = None
+    elif payload.briefing_prompt_default is not None:
+        org.briefing_prompt_default = payload.briefing_prompt_default
+
+    await db.commit()
+    await db.refresh(org)
+    return OrgPromptsResponse(
+        summary_prompt_default=org.summary_prompt_default,
+        briefing_prompt_default=org.briefing_prompt_default,
+    )

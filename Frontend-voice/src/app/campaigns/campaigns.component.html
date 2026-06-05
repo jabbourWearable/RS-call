@@ -488,6 +488,11 @@
                                     }
                                 </div>
                                 <p class="text-[11px] text-gray-400 mb-[8px]">{{ 'CAMPAIGN_SETTINGS.SUMMARY_PROMPT_HELPER' | translate }}</p>
+                                @if (!promptHasOverride) {
+                                    <p class="text-[11px] text-gray-400 mb-[8px] italic">
+                                        {{ (orgHasSummaryDefault ? 'ORG_PROMPTS.INHERITS_ORG_DEFAULT' : 'ORG_PROMPTS.INHERITS_SYSTEM_DEFAULT') | translate }}
+                                    </p>
+                                }
                                 <textarea
                                     dir="rtl"
                                     rows="6"
@@ -557,13 +562,25 @@
                                             @if (summaryTestLatest && summaryTestLatest.status === 'success') {
                                                 <div>
                                                     <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_OUTPUT' | translate }}</p>
-                                                    <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-800 dark:text-gray-100 max-h-[220px] overflow-auto">{{ formatTestOutput(summaryTestLatest) }}</pre>
+                                                    @if (testSections(summaryTestLatest); as secs) {
+                                                        <div dir="rtl" class="bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] max-h-[260px] overflow-auto">
+                                                            <app-ai-sections [sections]="secs"></app-ai-sections>
+                                                        </div>
+                                                    } @else {
+                                                        <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-800 dark:text-gray-100 max-h-[220px] overflow-auto">{{ formatTestOutput(summaryTestLatest) }}</pre>
+                                                    }
                                                 </div>
                                             }
                                             @if (summaryTestPrevious && summaryTestPrevious.status === 'success') {
                                                 <div class="opacity-70">
                                                     <p class="text-[11px] font-semibold text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_PREVIOUS' | translate }}</p>
-                                                    <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-600 dark:text-gray-300 max-h-[160px] overflow-auto">{{ formatTestOutput(summaryTestPrevious) }}</pre>
+                                                    @if (testSections(summaryTestPrevious); as secs) {
+                                                        <div dir="rtl" class="bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] max-h-[160px] overflow-auto">
+                                                            <app-ai-sections [sections]="secs"></app-ai-sections>
+                                                        </div>
+                                                    } @else {
+                                                        <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-600 dark:text-gray-300 max-h-[160px] overflow-auto">{{ formatTestOutput(summaryTestPrevious) }}</pre>
+                                                    }
                                                 </div>
                                             }
                                         </div>
@@ -597,6 +614,11 @@
                                     }
                                 </div>
                                 <p class="text-[11px] text-gray-400 mb-[8px]">{{ 'CAMPAIGN_SETTINGS.BRIEFING_PROMPT_HELPER' | translate }}</p>
+                                @if (!briefingPromptHasOverride) {
+                                    <p class="text-[11px] text-gray-400 mb-[8px] italic">
+                                        {{ (orgHasBriefingDefault ? 'ORG_PROMPTS.INHERITS_ORG_DEFAULT' : 'ORG_PROMPTS.INHERITS_SYSTEM_DEFAULT') | translate }}
+                                    </p>
+                                }
                                 <textarea
                                     dir="rtl"
                                     rows="6"

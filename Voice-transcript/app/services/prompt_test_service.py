@@ -22,17 +22,22 @@ async def run_prompt_test(prompt_type: str, prompt_text: str, sample_input: str)
             result = await LLMService(model="fast").analyze_call(
                 sample_input, prompt_override=prompt_text
             )
+            # analyze_call returns the generic sections envelope (a list) for new
+            # prompts, or the legacy 6-key dict for old-style prompts. Surface them
+            # in distinct fields so the studio can render either shape.
+            sections_value = result.get("summary_sections")
             return {
                 "prompt_type": "summary",
                 "status": "success",
-                "summary_sections": result.get("summary_sections"),
+                "sections": sections_value if isinstance(sections_value, list) else None,
+                "summary_sections": sections_value if isinstance(sections_value, dict) else None,
                 "output_text": None,
                 "input_tokens": result.get("input_tokens"),
                 "output_tokens": result.get("output_tokens"),
                 "error": None,
             }
 
-        # briefing — raw free-text completion (D4/D5).
+        # briefing — raw free-text completion (D4/D5). Briefings stay free text.
         output_text = LLMClient(model="fast").complete(
             system_prompt=prompt_text,
             user_prompt=sample_input,
@@ -42,6 +47,7 @@ async def run_prompt_test(prompt_type: str, prompt_text: str, sample_input: str)
         return {
             "prompt_type": "briefing",
             "status": "success",
+            "sections": None,
             "summary_sections": None,
             "output_text": output_text,
             "input_tokens": None,
@@ -52,6 +58,7 @@ async def run_prompt_test(prompt_type: str, prompt_text: str, sample_input: str)
         return {
             "prompt_type": prompt_type,
             "status": "error",
+            "sections": None,
             "summary_sections": None,
             "output_text": None,
             "input_tokens": None,

@@ -286,7 +286,7 @@
 
                             <!-- State: structured (available) -->
                             @if (isStructured(event)) {
-                                @let s = event.summary_sections!;
+                                @let s = legacySummary(event)!;
 
                                 @if (s.purpose) {
                                     <div class="mb-[10px]">
@@ -350,6 +350,11 @@
                                         </ul>
                                     </div>
                                 }
+                            }
+
+                            <!-- State: generic sections envelope (customizable output, feature 035) -->
+                            @if (isGenericStructured(event)) {
+                                <app-ai-sections [sections]="genericSections(event)"></app-ai-sections>
                             }
 
                             <!-- State: legacy / unstructured -->

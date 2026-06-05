@@ -1,0 +1,124 @@
+<div class="mt-[8px]">
+    <div class="flex items-center gap-[8px] mb-[6px]">
+        <label class="text-xs font-medium text-gray-600 dark:text-gray-400 flex-1">
+            {{ labelKey | translate }}
+        </label>
+        @if (hasOverride) {
+            <span class="text-[10px] font-semibold px-[6px] py-[2px] rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
+                {{ 'CAMPAIGN_SETTINGS.CUSTOM_BADGE' | translate }}
+            </span>
+        } @else {
+            <span class="text-[10px] font-semibold px-[6px] py-[2px] rounded-full bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400">
+                {{ 'CAMPAIGN_SETTINGS.DEFAULT_BADGE' | translate }}
+            </span>
+        }
+        @if (locked) {
+            <button type="button" (click)="unlock()"
+                class="flex items-center gap-[4px] text-xs text-primary-500 hover:text-primary-600 font-medium">
+                <i class="material-symbols-outlined !text-[14px]">lock</i>
+                {{ 'CAMPAIGN_SETTINGS.EDIT' | translate }}
+            </button>
+        }
+    </div>
+
+    @if (helperKey) {
+        <p class="text-[11px] text-gray-400 mb-[8px]">{{ helperKey | translate }}</p>
+    }
+
+    <textarea
+        dir="rtl"
+        rows="6"
+        [(ngModel)]="editValue"
+        [name]="promptType + 'OrgPrompt'"
+        [disabled]="locked"
+        class="w-full rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#15203c] p-[10px] outline-0 transition-all focus:border-primary-500 resize-none leading-relaxed"
+        [class.opacity-60]="locked"
+        [class.cursor-not-allowed]="locked"
+    ></textarea>
+
+    @if (errorKey) {
+        <p class="text-xs text-red-500 mt-[4px]">{{ errorKey | translate }}</p>
+    }
+
+    @if (!locked) {
+        <div class="flex gap-[8px] mt-[8px] justify-end flex-wrap">
+            @if (hasOverride) {
+                <button type="button" (click)="onRevert()" [disabled]="saving"
+                    class="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 underline">
+                    {{ 'CAMPAIGN_SETTINGS.REVERT_TO_DEFAULT' | translate }}
+                </button>
+            }
+            <button type="button" (click)="cancel()" [disabled]="saving"
+                class="py-[6px] px-[14px] text-xs rounded-md border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-[#15203c] transition-colors">
+                {{ 'CAMPAIGN_SETTINGS.CANCEL' | translate }}
+            </button>
+            <button type="button" (click)="onSave()" [disabled]="saving"
+                class="py-[6px] px-[14px] text-xs rounded-md bg-primary-500 hover:bg-primary-600 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-[4px]">
+                @if (saving) {
+                    <i class="ri-loader-4-line animate-spin leading-none"></i>
+                }
+                {{ 'CAMPAIGN_SETTINGS.SAVE' | translate }}
+            </button>
+        </div>
+    }
+
+    <!-- ─── Test this prompt (owner studio) ─── -->
+    <div class="mt-[10px] border-t border-dashed border-gray-200 dark:border-[#172036] pt-[10px]">
+        <button type="button" (click)="toggleTest()"
+            class="flex items-center gap-[4px] text-xs text-primary-500 hover:text-primary-600 font-medium">
+            <i class="material-symbols-outlined !text-[14px]">science</i>
+            {{ 'CAMPAIGN_SETTINGS.TEST_TITLE' | translate }}
+        </button>
+        @if (testOpen) {
+            <div class="mt-[8px] space-y-[8px]">
+                <textarea
+                    dir="rtl"
+                    rows="4"
+                    [(ngModel)]="testSample"
+                    [name]="promptType + 'OrgTestSample'"
+                    placeholder="{{ samplePlaceholderKey | translate }}"
+                    class="w-full rounded-md text-sm text-black dark:text-white border border-gray-200 dark:border-[#172036] bg-gray-50 dark:bg-[#15203c] p-[10px] outline-0 focus:border-primary-500 resize-none leading-relaxed"
+                ></textarea>
+                <div class="flex justify-end">
+                    <button type="button" (click)="runTest()"
+                        [disabled]="testPending || !testSample.trim()"
+                        class="py-[6px] px-[14px] text-xs rounded-md bg-primary-500 hover:bg-primary-600 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-[4px]">
+                        @if (testPending) {
+                            <i class="ri-loader-4-line animate-spin leading-none"></i>
+                            {{ 'CAMPAIGN_SETTINGS.TEST_RUNNING' | translate }}
+                        } @else {
+                            {{ 'CAMPAIGN_SETTINGS.TEST_RUN' | translate }}
+                        }
+                    </button>
+                </div>
+                @if (testErrorKey) {
+                    <p class="text-xs text-red-500">{{ testErrorKey | translate }}</p>
+                }
+                @if (testLatest && testLatest.status === 'success') {
+                    <div>
+                        <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_OUTPUT' | translate }}</p>
+                        @if (sectionsOf(testLatest); as secs) {
+                            <div dir="rtl" class="bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] max-h-[260px] overflow-auto">
+                                <app-ai-sections [sections]="secs"></app-ai-sections>
+                            </div>
+                        } @else {
+                            <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-800 dark:text-gray-100 max-h-[220px] overflow-auto">{{ formatTestText(testLatest) }}</pre>
+                        }
+                    </div>
+                }
+                @if (testPrevious && testPrevious.status === 'success') {
+                    <div class="opacity-70">
+                        <p class="text-[11px] font-semibold text-gray-400 mb-[2px]">{{ 'CAMPAIGN_SETTINGS.TEST_PREVIOUS' | translate }}</p>
+                        @if (sectionsOf(testPrevious); as secs) {
+                            <div dir="rtl" class="bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] max-h-[160px] overflow-auto">
+                                <app-ai-sections [sections]="secs"></app-ai-sections>
+                            </div>
+                        } @else {
+                            <pre dir="rtl" class="whitespace-pre-wrap break-words text-xs bg-gray-50 dark:bg-[#15203c] rounded-md p-[10px] text-gray-600 dark:text-gray-300 max-h-[160px] overflow-auto">{{ formatTestText(testPrevious) }}</pre>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

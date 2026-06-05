@@ -46,10 +46,12 @@ from app.models.base import (
     CampaignSettings,
     InboundCallNotification,
     Lead,
+    Organization,
     UnknownInbound,
     User,
 )
 from app.services import realtime_service
+from app.services.prompt_resolution import resolve_summary_prompt
 from app.services.realtime_service import (
     CallSummaryCompleted,
     CallSummaryStarted,
@@ -262,11 +264,24 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
 
         org_id = await _get_call_org_id(db, call_uuid)
 
+        # Org-level default prompt (feature 035) — falls back to the system default
+        # when unset; a campaign override still wins over it.
+        org_summary_default: Optional[str] = None
+        if org_id:
+            org_summary_default = (
+                await db.execute(
+                    select(Organization.summary_prompt_default).where(
+                        Organization.org_id == org_id
+                    )
+                )
+            ).scalar()
+
         # Gather anchoring metadata (campaign prompt override, agent name, lead name…).
         prompt_override: Optional[str] = None
         agent_name = ""
         customer_name = ""
         campaign_name = ""
+        campaign_description = ""
         call_duration_str = ""
 
         call_row = (
@@ -290,6 +305,7 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
                 ).scalars().first()
                 if camp:
                     campaign_name = camp.name or ""
+                    campaign_description = camp.description or ""
             user_row = (
                 await db.execute(select(User).where(User.user_id == call_row.user_id))
             ).scalars().first()
@@ -316,13 +332,20 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
     # Call Groq outside the DB session so we don't hold a connection during the
     # network round-trip.
     try:
+        effective_prompt, prompt_version = resolve_summary_prompt(
+            prompt_override,
+            org_summary_default,
+            system_default=LLMService.DEFAULT_SUMMARY_PROMPT,
+        )
         llm = LLMService(model="quality")
         insights = await llm.analyze_call(
             segments,
-            prompt_override=prompt_override,
+            prompt_override=effective_prompt,
+            prompt_version=prompt_version,
             agent_name=agent_name,
             customer_name=customer_name,
             campaign_name=campaign_name,
+            campaign_description=campaign_description,
             call_duration=call_duration_str,
         )
     except Exception as exc:  # noqa: BLE001

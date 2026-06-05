@@ -13,6 +13,7 @@ from app.services import plan_service
 from app.core import plans
 from app.services.transcibe_service import TranscribeService
 from app.services.llm_service import LLMService
+from app.services.prompt_resolution import resolve_summary_prompt
 from app.integrations.twilio_client import TwilioClient
 from app.integrations.aws_transcribe import TranscribeClient
 from app.core.config import settings
@@ -354,6 +355,7 @@ class CallService:
                     if data["segments"]:
                         prompt_override = None
                         campaign_name = ""
+                        campaign_description = ""
                         if call.campaign_id:
                             cs_result = await db.execute(
                                 select(CampaignSettings).where(
@@ -370,6 +372,7 @@ class CallService:
                             camp = camp_result.scalars().first()
                             if camp:
                                 campaign_name = camp.name or ""
+                                campaign_description = camp.description or ""
 
                         agent_name = ""
                         user_result = await db.execute(select(User).where(User.user_id == call.user_id))
@@ -392,21 +395,32 @@ class CallService:
                         )
 
                         # Plan gate (feature 032, FR-008): Basic orgs get no AI
-                        # summary. Free + Pro proceed.
-                        _plan = (await db.execute(
-                            select(Organization.plan).where(Organization.org_id == call.org_id)
-                        )).scalar()
+                        # summary. Free + Pro proceed. Also pull the org-level
+                        # default prompt (feature 035) in the same round-trip.
+                        _org_row = (await db.execute(
+                            select(Organization.plan, Organization.summary_prompt_default)
+                            .where(Organization.org_id == call.org_id)
+                        )).first()
+                        _plan = _org_row[0] if _org_row is not None else None
+                        _org_summary_default = _org_row[1] if _org_row is not None else None
                         if not plans.allows_summary(_plan):
                             analysis.summary_status = "skipped"
                         else:
                             analysis.summary_status = "generating"
+                            effective_prompt, prompt_version = resolve_summary_prompt(
+                                prompt_override,
+                                _org_summary_default,
+                                system_default=LLMService.DEFAULT_SUMMARY_PROMPT,
+                            )
                             llm = LLMService(model="quality")
                             insights = await llm.analyze_call(
                                 data["segments"],
-                                prompt_override=prompt_override,
+                                prompt_override=effective_prompt,
+                                prompt_version=prompt_version,
                                 agent_name=agent_name,
                                 customer_name=customer_name,
                                 campaign_name=campaign_name,
+                                campaign_description=campaign_description,
                                 call_duration=call_duration_str,
                             )
 

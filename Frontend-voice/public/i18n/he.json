@@ -566,9 +566,9 @@
   },
   "CAMPAIGN_SETTINGS": {
     "SUMMARY_PROMPT_LABEL": "פרומפט לסיכום AI",
-    "SUMMARY_PROMPT_HELPER": "הפרומפט הזה משמש את ה-AI לייצור סיכומי שיחות לקמפיין זה. ערוך אותו כדי להתאים את הפלט.",
+    "SUMMARY_PROMPT_HELPER": "הפרומפט הזה משמש את ה-AI לייצור סיכומי שיחות לקמפיין זה. בקש מה-AI להחזיר סעיפים מתויגים — המערכת תציג כל מה שתחזיר. מצייני מיקום: {transcript}, {agent_name}, {customer_name}, {campaign_name}, {campaign_description}, {call_duration}.",
     "BRIEFING_PROMPT_LABEL": "פרומפט לתקציר ליד (AI)",
-    "BRIEFING_PROMPT_HELPER": "הפרומפט הזה משמש את ה-AI ליצירת תקציר על הליד לפני השיחה, מתוך שדות הליד. ערוך אותו כדי לכוון את מה שהתקציר יבליט בקמפיין הזה.",
+    "BRIEFING_PROMPT_HELPER": "הפרומפט הזה משמש את ה-AI ליצירת תקציר על הליד לפני השיחה, מתוך שדות הליד. מצייני מיקום: {campaign_name}, {campaign_description}.",
     "EDIT": "ערוך",
     "SAVE": "שמור",
     "CANCEL": "ביטול",
@@ -588,6 +588,14 @@
     "TEST_OUTPUT": "פלט ה-AI",
     "TEST_PREVIOUS": "תוצאה קודמת",
     "TEST_ERROR": "בדיקת ה-AI נכשלה. בדוק את הפרומפט ונסה שוב."
+  },
+  "ORG_PROMPTS": {
+    "SECTION_TITLE": "פרומפטים של AI — ברירת מחדל לארגון",
+    "SECTION_HELPER": "הגדר את פרומפטי ברירת המחדל של ה-AI לכל הארגון. כל קמפיין יכול לדרוס אותם; ניקוי מחזיר לברירת המחדל של המערכת.",
+    "SUMMARY_HELPER": "פרומפט ברירת מחדל לסיכום שיחות עבור כל הקמפיינים. בקש מה-AI להחזיר סעיפים מתויגים — המערכת תציג כל מה שתחזיר. מצייני מיקום: {transcript}, {agent_name}, {customer_name}, {campaign_name}, {campaign_description}, {call_duration}.",
+    "BRIEFING_HELPER": "פרומפט ברירת מחדל לתקציר ליד עבור כל הקמפיינים. מצייני מיקום: {campaign_name}, {campaign_description}.",
+    "INHERITS_ORG_DEFAULT": "יורש את פרומפט ברירת המחדל של הארגון.",
+    "INHERITS_SYSTEM_DEFAULT": "יורש את פרומפט ברירת המחדל של המערכת."
   },
   "BILLING": {
     "FREE_LIMIT_REACHED_TITLE": "הגעת למגבלת הניסיון החינמי",

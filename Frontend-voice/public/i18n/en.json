@@ -563,9 +563,9 @@
   },
   "CAMPAIGN_SETTINGS": {
     "SUMMARY_PROMPT_LABEL": "AI Summary Prompt",
-    "SUMMARY_PROMPT_HELPER": "This prompt is used by the AI to generate call summaries for this campaign. Edit it to customize the output.",
+    "SUMMARY_PROMPT_HELPER": "This prompt is used by the AI to generate call summaries for this campaign. Ask the AI to return labeled sections — the app renders whatever you return. Placeholders: {transcript}, {agent_name}, {customer_name}, {campaign_name}, {campaign_description}, {call_duration}.",
     "BRIEFING_PROMPT_LABEL": "AI Lead Briefing Prompt",
-    "BRIEFING_PROMPT_HELPER": "This prompt is used by the AI to brief agents on leads before the call, built from the lead's fields. Edit it to tune what the briefing emphasizes for this campaign.",
+    "BRIEFING_PROMPT_HELPER": "This prompt is used by the AI to brief agents on leads before the call, built from the lead's fields. Placeholders: {campaign_name}, {campaign_description}.",
     "EDIT": "Edit",
     "SAVE": "Save",
     "CANCEL": "Cancel",
@@ -585,6 +585,14 @@
     "TEST_OUTPUT": "AI output",
     "TEST_PREVIOUS": "Previous result",
     "TEST_ERROR": "The AI test failed. Check the prompt and try again."
+  },
+  "ORG_PROMPTS": {
+    "SECTION_TITLE": "AI Prompts — Organization Default",
+    "SECTION_HELPER": "Set the default AI prompts for the whole organization. Any campaign can override these; clearing one falls back to the built-in system default.",
+    "SUMMARY_HELPER": "Default call-summary prompt for all campaigns. Ask the AI to return labeled sections — the app renders whatever you return. Placeholders: {transcript}, {agent_name}, {customer_name}, {campaign_name}, {campaign_description}, {call_duration}.",
+    "BRIEFING_HELPER": "Default lead-briefing prompt for all campaigns. Placeholders: {campaign_name}, {campaign_description}.",
+    "INHERITS_ORG_DEFAULT": "Inheriting the organization default prompt.",
+    "INHERITS_SYSTEM_DEFAULT": "Inheriting the system default prompt."
   },
   "BILLING": {
     "FREE_LIMIT_REACHED_TITLE": "Free trial limit reached",

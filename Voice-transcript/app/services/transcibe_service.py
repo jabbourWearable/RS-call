@@ -173,6 +173,7 @@ class TranscribeService:
                     agent_name = ""
                     customer_name = ""
                     campaign_name = ""
+                    campaign_description = ""
                     call_duration_str = ""
 
                     call_result = await db.execute(
@@ -196,6 +197,7 @@ class TranscribeService:
                             camp = camp_result.scalars().first()
                             if camp:
                                 campaign_name = camp.name or ""
+                                campaign_description = camp.description or ""
 
                         user_result = await db.execute(
                             select(User).where(User.user_id == call_row.user_id)
@@ -221,12 +223,20 @@ class TranscribeService:
 
                     # Plan gate (feature 032, FR-008): Basic orgs get no AI
                     # summary. Free + Pro proceed. Unknown plan → treat as Free.
+                    # Also pull the org-level default prompt (feature 035) in the
+                    # same round-trip so the resolver can fall back to it.
                     from app.models.base import Organization as _Org
                     summary_plan = None
+                    org_summary_default = None
                     if call_row is not None:
-                        summary_plan = (await db.execute(
-                            select(_Org.plan).where(_Org.org_id == call_row.org_id)
-                        )).scalar()
+                        org_row = (await db.execute(
+                            select(_Org.plan, _Org.summary_prompt_default).where(
+                                _Org.org_id == call_row.org_id
+                            )
+                        )).first()
+                        if org_row is not None:
+                            summary_plan = org_row[0]
+                            org_summary_default = org_row[1]
 
                     if not plans.allows_summary(summary_plan):
                         analysis.summary_status = "skipped"
@@ -236,13 +246,22 @@ class TranscribeService:
                         analysis.summary_status = "generating"
                         await db.flush()
 
+                        from app.services.prompt_resolution import resolve_summary_prompt
+                        effective_prompt, prompt_version = resolve_summary_prompt(
+                            prompt_override,
+                            org_summary_default,
+                            system_default=LLMService.DEFAULT_SUMMARY_PROMPT,
+                        )
+
                         llm = LLMService(model="quality")
                         insights = await llm.analyze_call(
                             segments,
-                            prompt_override=prompt_override,
+                            prompt_override=effective_prompt,
+                            prompt_version=prompt_version,
                             agent_name=agent_name,
                             customer_name=customer_name,
                             campaign_name=campaign_name,
+                            campaign_description=campaign_description,
                             call_duration=call_duration_str,
                         )
 

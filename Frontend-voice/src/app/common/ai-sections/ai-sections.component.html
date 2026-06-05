@@ -1,0 +1,27 @@
+@if (sections && sections.length > 0) {
+    @for (section of sections; track $index) {
+        <div class="mb-[10px] last:mb-0">
+            <p class="text-xs font-semibold text-purple-600 dark:text-purple-400 mb-[4px]">{{ section.label }}</p>
+
+            @switch (section.type) {
+                @case ('text') {
+                    <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{{ asText(section.content) }}</p>
+                }
+                @case ('list') {
+                    <ul class="list-disc ltr:pl-[16px] rtl:pr-[16px]">
+                        @for (item of asList(section.content); track $index) {
+                            <li class="text-sm text-gray-700 dark:text-gray-300">{{ item }}</li>
+                        }
+                    </ul>
+                }
+                @case ('keyvalue') {
+                    @for (pair of asPairs(section.content); track $index) {
+                        <p class="text-sm text-gray-700 dark:text-gray-300">
+                            <span class="font-medium text-gray-800 dark:text-gray-200">{{ pair.key }}:</span> {{ pair.value }}
+                        </p>
+                    }
+                }
+            }
+        </div>
+    }
+}

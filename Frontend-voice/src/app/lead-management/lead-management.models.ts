@@ -33,7 +33,12 @@ export interface TimelineEvent {
     /** For ai_summary */
     ai_summary_text?: string | null;
     ai_disclaimer?: boolean;
-    summary_sections?: import('../services/lead-management/lead-management-api.models').StructuredSummary | null;
+    // Either the legacy 6-key shape (StructuredSummary) OR the new generic
+    // sections envelope (AiSection[]) — detect with Array.isArray (feature 035).
+    summary_sections?:
+        | import('../services/lead-management/lead-management-api.models').StructuredSummary
+        | import('../common/ai-sections/ai-sections.component').AiSection[]
+        | null;
     summary_status?: import('../services/lead-management/lead-management-api.models').SummaryStatus;
     prompt_version_used?: import('../services/lead-management/lead-management-api.models').PromptVersion | null;
     /** For comment */

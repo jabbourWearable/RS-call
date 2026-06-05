@@ -1,3 +1,5 @@
+import { AiSection } from '../../common/ai-sections/ai-sections.component';
+
 // ─── Campaign Status ──────────────────────────────────────────────────────────
 
 export type CampaignStatus = 'draft' | 'active' | 'paused' | 'completed';
@@ -134,7 +136,10 @@ export interface PromptTestRequest {
 export interface PromptTestResponse {
     prompt_type: PromptType;
     status: 'success' | 'error';
-    summary_sections?: { [key: string]: unknown } | null;
+    // Generic sections envelope (customizable output, feature 035). Present when
+    // a summary prompt emits the new shape; the studio renders it generically.
+    sections?: AiSection[] | null;
+    summary_sections?: { [key: string]: unknown } | null;   // legacy 6-key shape
     output_text?: string | null;
     input_tokens?: number | null;
     output_tokens?: number | null;

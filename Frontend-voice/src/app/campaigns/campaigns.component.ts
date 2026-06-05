@@ -20,8 +20,10 @@ import {
 } from '../services/campaigns/campaign.models';
 import { OrgPhoneNumberService } from '../services/org-phone-numbers/org-phone-number.service';
 import { OrgPhoneNumber } from '../services/org-phone-numbers/org-phone-number.models';
+import { OrgSettingsService } from '../services/org-settings/org-settings.service';
 import { AuthService } from '../services/auth/auth.service';
 import { LeadStatusListComponent } from './lead-status-list/lead-status-list.component';
+import { AiSection, AiSectionsComponent } from '../common/ai-sections/ai-sections.component';
 import { environment } from '../../environments/environment';
 
 // ─── Status badge colours ─────────────────────────────────────────────────────
@@ -63,7 +65,7 @@ interface CampaignFormData {
 @Component({
     selector: 'app-campaigns',
     standalone: true,
-    imports: [RouterLink, CommonModule, FormsModule, TranslateModule, LeadStatusListComponent],
+    imports: [RouterLink, CommonModule, FormsModule, TranslateModule, LeadStatusListComponent, AiSectionsComponent],
     templateUrl: './campaigns.component.html',
     styleUrl: './campaigns.component.scss'
 })
@@ -145,9 +147,15 @@ export class CampaignsComponent implements OnInit {
     toggleSummaryTest(): void  { this.summaryTestOpen  = !this.summaryTestOpen; }
     toggleBriefingTest(): void { this.briefingTestOpen = !this.briefingTestOpen; }
 
-    /** Pretty-print one test result for display (free text or summary JSON). */
+    /** Generic sections envelope of a test result (new shape), or null. */
+    testSections(res: PromptTestResponse | null): AiSection[] | null {
+        return res?.sections ?? null;
+    }
+
+    /** Free-text / legacy-JSON fallback for a test result (when not the envelope). */
     formatTestOutput(res: PromptTestResponse | null): string {
         if (!res || res.status === 'error') { return ''; }
+        if (res.sections && res.sections.length > 0) { return ''; }
         if (res.output_text) { return res.output_text; }
         if (res.summary_sections) { return JSON.stringify(res.summary_sections, null, 2); }
         return '';
@@ -317,6 +325,11 @@ export class CampaignsComponent implements OnInit {
 
     orgPhoneNumbers: OrgPhoneNumber[] = [];
 
+    // Whether the org has set a default prompt (feature 035) — drives the
+    // "inheriting org default / system default" hint when a campaign has no override.
+    orgHasSummaryDefault = false;
+    orgHasBriefingDefault = false;
+
     constructor(
         private campaignService: CampaignService,
         private phoneNumberService: OrgPhoneNumberService,
@@ -324,6 +337,7 @@ export class CampaignsComponent implements OnInit {
         private router: Router,
         private dataCache: DataCacheService,
         public auth: AuthService,
+        private orgSettingsService: OrgSettingsService,
     ) {}
 
     ngOnInit(): void {
@@ -335,6 +349,17 @@ export class CampaignsComponent implements OnInit {
         this.campaignService.getDefaultBriefingPrompt().subscribe({
             next: (res) => { this.defaultBriefingPrompt = res.default_prompt; },
         });
+        // Owner-only: know whether an org default exists so the campaign editor can
+        // show what a non-overridden campaign inherits.
+        if (this.auth.isOwner()) {
+            this.orgSettingsService.getPrompts().subscribe({
+                next: (p) => {
+                    this.orgHasSummaryDefault = !!p.summary_prompt_default;
+                    this.orgHasBriefingDefault = !!p.briefing_prompt_default;
+                },
+                error: () => { /* non-fatal */ },
+            });
+        }
     }
 
     // ─── Load ─────────────────────────────────────────────────────────────────────

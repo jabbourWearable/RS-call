@@ -1,7 +1,8 @@
 import json
-import re
 from typing import Any, Optional
 from app.integrations.llm_client import LLMClient
+from app.services import ai_sections
+from app.services.prompt_resolution import substitute_placeholders
 
 _KNOWN_SECTION_KEYS = {"purpose", "main_topics", "resolution", "follow_ups", "logistics", "action_items"}
 _MAX_FIELD_LEN = 1000
@@ -14,19 +15,29 @@ class LLMService:
         "All text values must be written in Hebrew."
     )
 
+    # The default prompt produces the generic "sections" envelope (feature 035 —
+    # customizable AI output) with the same six sections users saw before, so the
+    # out-of-the-box experience is visually unchanged. An owner override is free to
+    # return any sections it likes; the frontend renders whatever survives
+    # normalization. See app/services/ai_sections.py for the envelope contract.
     DEFAULT_SUMMARY_PROMPT = (
         "נתח את תמליל השיחה הבא והפק תובנות בפורמט JSON בלבד בעברית.\n\n"
-        "החזר אך ורק JSON תקין עם המבנה הבא:\n"
+        "החזר אך ורק JSON תקין עם מערך 'sections' של סעיפים. לכל סעיף יש 'label' "
+        "(כותרת בעברית), 'type' (אחד מ: text / list / keyvalue) ו-'content' המתאים לסוג:\n"
         "{\n"
-        '  "purpose": "מטרת השיחה (1-2 משפטים) או null",\n'
-        '  "main_topics": [{"title": "כותרת", "detail": "פירוט"}, ...],\n'
-        '  "resolution": "פתרון/תוצאת השיחה או null",\n'
-        '  "follow_ups": ["פעולת המשך 1", ...],\n'
-        '  "logistics": {"meeting_time": "זמן הפגישה או null", "location": "מיקום או null", "notes": "הערות או null"},\n'
-        '  "action_items": ["פריט לביצוע 1", ...]\n'
+        '  "sections": [\n'
+        '    {"label": "מטרת השיחה", "type": "text", "content": "מטרת השיחה ב-1-2 משפטים"},\n'
+        '    {"label": "נושאים עיקריים", "type": "keyvalue", "content": [{"key": "כותרת הנושא", "value": "פירוט"}]},\n'
+        '    {"label": "תוצאת השיחה", "type": "text", "content": "הפתרון או התוצאה"},\n'
+        '    {"label": "מעקבים", "type": "list", "content": ["פעולת המשך 1", "פעולת המשך 2"]},\n'
+        '    {"label": "לוגיסטיקה", "type": "keyvalue", "content": [{"key": "זמן הפגישה", "value": "..."}, {"key": "מיקום", "value": "..."}, {"key": "הערות", "value": "..."}]},\n'
+        '    {"label": "משימות לביצוע", "type": "list", "content": ["משימה 1"]}\n'
+        "  ]\n"
         "}\n\n"
         "כללים חשובים:\n"
-        "- אם אין מידע לסעיף מסוים, השמט את המפתח או הכנס null / מערך ריק.\n"
+        "- 'type' חייב להיות אחד מ: text, list, keyvalue בלבד.\n"
+        "- 'content' עבור text הוא מחרוזת; עבור list מערך מחרוזות; עבור keyvalue מערך של {key, value}.\n"
+        "- אם אין מידע לסעיף מסוים, השמט את הסעיף כולו (אל תכלול אותו ב-sections).\n"
         "- אל תמציא מידע שלא נמצא בתמליל.\n"
         "- כל הטקסטים חייבים להיות בעברית.\n\n"
         "תמליל השיחה:\n{transcript}"
@@ -40,13 +51,15 @@ class LLMService:
         call_data: Any,
         prompt_override: Optional[str] = None,
         *,
+        prompt_version: str = "default",
         agent_name: str = "",
         customer_name: str = "",
         campaign_name: str = "",
+        campaign_description: str = "",
         call_duration: str = "",
     ) -> dict:
         if not call_data:
-            return self._empty_call_result(prompt_version="default")
+            return self._empty_call_result(prompt_version=prompt_version)
 
         if isinstance(call_data, str):
             transcript_text = call_data
@@ -54,7 +67,6 @@ class LLMService:
             transcript_text = json.dumps(call_data, ensure_ascii=False, indent=2)
 
         is_override = bool(prompt_override and prompt_override.strip())
-        prompt_version = "campaign_override" if is_override else "default"
         base_prompt = prompt_override.strip() if is_override else self.DEFAULT_SUMMARY_PROMPT
 
         if "{transcript}" in base_prompt:
@@ -62,12 +74,13 @@ class LLMService:
         else:
             user_prompt = base_prompt + "\n\nתמליל השיחה:\n" + transcript_text
 
-        user_prompt = (
-            user_prompt
-            .replace("{agent_name}", agent_name or "לא ידוע")
-            .replace("{customer_name}", customer_name or "לא ידוע")
-            .replace("{campaign_name}", campaign_name or "לא ידוע")
-            .replace("{call_duration}", call_duration or "לא ידוע")
+        user_prompt = substitute_placeholders(
+            user_prompt,
+            agent_name=agent_name or "לא ידוע",
+            customer_name=customer_name or "לא ידוע",
+            campaign_name=campaign_name or "לא ידוע",
+            campaign_description=campaign_description or "לא ידוע",
+            call_duration=call_duration or "לא ידוע",
         )
 
         try:
@@ -79,8 +92,14 @@ class LLMService:
             )
             print(f"🤖 LLM raw response:\n{raw}")
 
-            parsed = self._parse_json(raw)
-            sections, status = self._validate_sections(parsed)
+            parsed = ai_sections.parse_json(raw)
+            if ai_sections.is_envelope(parsed):
+                # New generic envelope — render-anything path.
+                sections, status = ai_sections.normalize_sections(parsed)
+            else:
+                # Legacy 6-key JSON (an override still emitting the old shape, or a
+                # model that ignored the envelope instruction). Keep it working.
+                sections, status = self._validate_sections(parsed)
 
             if status == "empty":
                 return {
@@ -113,19 +132,6 @@ class LLMService:
         except Exception as e:
             print(f"❌ LLMService Error: {e}")
             return self._failed_result("", prompt_version)
-
-    def _parse_json(self, raw: str) -> dict:
-        try:
-            clean = raw.strip().replace("```json", "").replace("```", "").strip()
-            return json.loads(clean)
-        except json.JSONDecodeError:
-            match = re.search(r'\{.*\}', raw, re.DOTALL)
-            if match:
-                try:
-                    return json.loads(match.group())
-                except json.JSONDecodeError:
-                    pass
-            return {}
 
     def _validate_sections(self, parsed: dict) -> tuple[Optional[dict], str]:
         """Return (sections, status) where status is one of:

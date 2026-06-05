@@ -47,6 +47,11 @@ class Organization(SQLModel, table=True):
     # counted against the allowance. Rewritten on each (re)assignment to Free so
     # the 50-minute trial resets. NULL for paid plans.
     free_minutes_started_at: Optional[datetime] = Field(default=None)
+    # Org-level default AI prompts (feature 035 — customizable AI output).
+    # Resolution precedence: CampaignSettings.*_override → these → system default.
+    # NULL means "use the system default". Owner-only (redacted from non-owners).
+    summary_prompt_default: Optional[str] = Field(default=None)
+    briefing_prompt_default: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     # Relationships

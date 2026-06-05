@@ -9,11 +9,13 @@ import { OrgSettingsService } from '../../services/org-settings/org-settings.ser
 import { OrgSettings } from '../../services/org-settings/org-settings.models';
 import { TimezoneService } from '../../services/timezone/timezone.service';
 import { WhatsappLinkService } from '../../services/whatsapp/whatsapp-link.service';
+import { CampaignService } from '../../services/campaigns/campaign.service';
+import { PromptEditorComponent } from '../../common/prompt-editor/prompt-editor.component';
 
 @Component({
     selector: 'app-general-settings',
     standalone: true,
-    imports: [CommonModule, FormsModule, TranslateModule],
+    imports: [CommonModule, FormsModule, TranslateModule, PromptEditorComponent],
     templateUrl: './general-settings.component.html',
     styleUrl: './general-settings.component.scss',
 })
@@ -23,6 +25,7 @@ export class GeneralSettingsComponent implements OnInit {
     private readonly whatsapp = inject(WhatsappLinkService);
     private readonly translate = inject(TranslateService);
     private readonly timezoneService = inject(TimezoneService);
+    private readonly campaignService = inject(CampaignService);
 
     settings: OrgSettings | null = null;
     isLoading = false;
@@ -49,8 +52,98 @@ export class GeneralSettingsComponent implements OnInit {
         return role === 'owner' || role === 'admin';
     });
 
+    /** Org-level default AI prompts are owner-only (feature 035), even though the
+     *  rest of this page is admin-accessible. */
+    readonly isOwner = computed(() => this.authService.currentUser()?.role === 'owner');
+
+    // ─── Org-level default AI prompts (owner-only, feature 035) ──────────────
+    private defaultSummaryPrompt = '';
+    private defaultBriefingPrompt = '';
+    orgSummaryValue = '';
+    orgSummaryHasOverride = false;
+    orgSummarySaving = false;
+    orgBriefingValue = '';
+    orgBriefingHasOverride = false;
+    orgBriefingSaving = false;
+    promptsError = '';
+
     ngOnInit(): void {
         this.loadSettings();
+        this.loadOrgPrompts();
+    }
+
+    private loadOrgPrompts(): void {
+        if (!this.isOwner()) return;
+
+        this.campaignService.getDefaultSummaryPrompt().subscribe((v) => {
+            this.defaultSummaryPrompt = v.default_prompt;
+            if (!this.orgSummaryHasOverride) this.orgSummaryValue = this.defaultSummaryPrompt;
+        });
+        this.campaignService.getDefaultBriefingPrompt().subscribe((v) => {
+            this.defaultBriefingPrompt = v.default_prompt;
+            if (!this.orgBriefingHasOverride) this.orgBriefingValue = this.defaultBriefingPrompt;
+        });
+        this.orgSettingsService.getPrompts().subscribe({
+            next: (p) => {
+                this.orgSummaryHasOverride = !!p.summary_prompt_default;
+                this.orgSummaryValue = p.summary_prompt_default ?? this.defaultSummaryPrompt;
+                this.orgBriefingHasOverride = !!p.briefing_prompt_default;
+                this.orgBriefingValue = p.briefing_prompt_default ?? this.defaultBriefingPrompt;
+            },
+            error: () => { /* non-fatal — editors fall back to system defaults */ },
+        });
+    }
+
+    onSaveOrgSummary(text: string): void {
+        this.orgSummarySaving = true;
+        this.promptsError = '';
+        this.orgSettingsService.savePrompts({ summary_prompt_default: text }).subscribe({
+            next: (p) => {
+                this.orgSummaryHasOverride = !!p.summary_prompt_default;
+                this.orgSummaryValue = p.summary_prompt_default ?? this.defaultSummaryPrompt;
+                this.orgSummarySaving = false;
+            },
+            error: (err) => { this.promptsError = this.extractError(err); this.orgSummarySaving = false; },
+        });
+    }
+
+    onRevertOrgSummary(): void {
+        this.orgSummarySaving = true;
+        this.promptsError = '';
+        this.orgSettingsService.savePrompts({ revert_summary_prompt: true }).subscribe({
+            next: (p) => {
+                this.orgSummaryHasOverride = !!p.summary_prompt_default;
+                this.orgSummaryValue = p.summary_prompt_default ?? this.defaultSummaryPrompt;
+                this.orgSummarySaving = false;
+            },
+            error: (err) => { this.promptsError = this.extractError(err); this.orgSummarySaving = false; },
+        });
+    }
+
+    onSaveOrgBriefing(text: string): void {
+        this.orgBriefingSaving = true;
+        this.promptsError = '';
+        this.orgSettingsService.savePrompts({ briefing_prompt_default: text }).subscribe({
+            next: (p) => {
+                this.orgBriefingHasOverride = !!p.briefing_prompt_default;
+                this.orgBriefingValue = p.briefing_prompt_default ?? this.defaultBriefingPrompt;
+                this.orgBriefingSaving = false;
+            },
+            error: (err) => { this.promptsError = this.extractError(err); this.orgBriefingSaving = false; },
+        });
+    }
+
+    onRevertOrgBriefing(): void {
+        this.orgBriefingSaving = true;
+        this.promptsError = '';
+        this.orgSettingsService.savePrompts({ revert_briefing_prompt: true }).subscribe({
+            next: (p) => {
+                this.orgBriefingHasOverride = !!p.briefing_prompt_default;
+                this.orgBriefingValue = p.briefing_prompt_default ?? this.defaultBriefingPrompt;
+                this.orgBriefingSaving = false;
+            },
+            error: (err) => { this.promptsError = this.extractError(err); this.orgBriefingSaving = false; },
+        });
     }
 
     loadSettings(): void {

@@ -138,7 +138,8 @@ class PromptTestRequest(BaseModel):
 class PromptTestResponse(BaseModel):
     prompt_type: str
     status: str                                      # "success" | "error"
-    summary_sections: Optional[Dict[str, Any]] = None
+    sections: Optional[list] = None                  # generic envelope (customizable output)
+    summary_sections: Optional[Dict[str, Any]] = None  # legacy 6-key shape (back-compat)
     output_text: Optional[str] = None
     input_tokens: Optional[int] = None
     output_tokens: Optional[int] = None

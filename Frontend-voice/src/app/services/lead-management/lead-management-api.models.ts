@@ -1,4 +1,5 @@
 // ─── Raw event shapes from backend ──────────────────────────────────────────
+import { AiSection } from '../../common/ai-sections/ai-sections.component';
 
 export interface ApiCallData {
     call_id?: string;
@@ -21,13 +22,14 @@ export interface ApiAiSummaryData {
     next_action?: string | null;
     transcript?: string | null;
     transcription_status?: string;
-    summary_sections?: StructuredSummary | null;
+    // Legacy 6-key shape OR the new generic sections envelope (feature 035).
+    summary_sections?: StructuredSummary | AiSection[] | null;
     summary_status?: SummaryStatus;
     prompt_version_used?: PromptVersion | null;
 }
 
 export type SummaryStatus = 'generating' | 'available' | 'failed' | 'empty' | 'unstructured_legacy';
-export type PromptVersion = 'default' | 'campaign_override';
+export type PromptVersion = 'default' | 'campaign_override' | 'org_default';
 
 export interface StructuredSummaryTopic {
     title: string;

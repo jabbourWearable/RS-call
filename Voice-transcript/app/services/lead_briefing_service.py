@@ -26,11 +26,20 @@ from app.core import plans
 from app.integrations.llm_client import LLMClient
 from app.models.base import Campaign, CampaignSettings, Lead, LeadBriefing, Organization, User
 from app.services import timezone_service
+from app.services.prompt_resolution import resolve_briefing_prompt, substitute_placeholders
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_BRIEFING_PROMPT_VERSION = "default-v1"
 CAMPAIGN_CUSTOM_PROMPT_VERSION = "campaign-custom"
+ORG_DEFAULT_BRIEFING_PROMPT_VERSION = "org-default"
+
+# Maps the resolver's neutral version key to this service's persisted version label.
+_BRIEFING_VERSION_MAP = {
+    "campaign_override": CAMPAIGN_CUSTOM_PROMPT_VERSION,
+    "org_default": ORG_DEFAULT_BRIEFING_PROMPT_VERSION,
+    "default": DEFAULT_BRIEFING_PROMPT_VERSION,
+}
 
 DEFAULT_BRIEFING_PROMPT = """\
 אתה עוזר למוקדן ישראלי בחברה שמתקשרת לבעלי נכסים שמעוניינים למכור או להשכיר
@@ -83,6 +92,7 @@ def _build_input_payload(
         },
         "campaign": {
             "name": campaign.name if campaign is not None else None,
+            "description": campaign.description if campaign is not None else None,
         },
         "timezone": {
             "name": org_tz,
@@ -156,13 +166,24 @@ async def create_or_regenerate_briefing(
             detail="Lead has no associated campaign",
         )
 
+    # One round-trip for the org-level fields we need: plan (gate), the org-level
+    # default briefing prompt (feature 035), and the timezone (FR-005a/FR-012 — all
+    # timestamps in the payload match what the agent sees in the UI).
+    org_row = (await session.execute(
+        select(
+            Organization.plan,
+            Organization.briefing_prompt_default,
+            Organization.timezone,
+        ).where(Organization.org_id == current_user.org_id)
+    )).first()
+    org_plan = org_row[0] if org_row is not None else None
+    org_briefing_default = org_row[1] if org_row is not None else None
+    org_tz = (org_row[2] if org_row is not None else None) or "Asia/Jerusalem"
+
     # Plan gate: lead briefings are a Pro-only AI feature (feature 032, FR-009).
     # Free and Basic orgs are refused; previously generated briefings are never
     # deleted on a downgrade.
-    org_plan_result = await session.execute(
-        select(Organization.plan).where(Organization.org_id == current_user.org_id)
-    )
-    if not plans.allows_briefing(org_plan_result.scalar()):
+    if not plans.allows_briefing(org_plan):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -171,30 +192,30 @@ async def create_or_regenerate_briefing(
             },
         )
 
+    # 3-level resolution: campaign override → org default → system default.
     settings: Optional[CampaignSettings] = campaign.settings
-    override = settings.briefing_prompt_override if settings is not None else None
-
-    if override and override.strip():
-        effective_prompt = override.strip()
-        prompt_version = CAMPAIGN_CUSTOM_PROMPT_VERSION
-    else:
-        effective_prompt = DEFAULT_BRIEFING_PROMPT
-        prompt_version = DEFAULT_BRIEFING_PROMPT_VERSION
-
-    # Resolve the org timezone so all timestamps in the LLM payload — and any
-    # times the model surfaces in the briefing — match what the agent sees in
-    # the UI (FR-005a, FR-012).
-    org_tz_result = await session.execute(
-        select(Organization.timezone).where(Organization.org_id == current_user.org_id)
+    campaign_override = settings.briefing_prompt_override if settings is not None else None
+    effective_prompt, version_key = resolve_briefing_prompt(
+        campaign_override,
+        org_briefing_default,
+        system_default=DEFAULT_BRIEFING_PROMPT,
     )
-    org_tz = org_tz_result.scalar() or "Asia/Jerusalem"
+    prompt_version = _BRIEFING_VERSION_MAP[version_key]
+
+    # Inject campaign context so the briefing prompt can reference the campaign's
+    # name/purpose; `prompt_used` keeps the un-rendered template for the record.
+    rendered_prompt = substitute_placeholders(
+        effective_prompt,
+        campaign_name=campaign.name or "לא ידוע",
+        campaign_description=campaign.description or "לא ידוע",
+    )
 
     user_prompt = _build_input_payload(lead, campaign, org_tz)
 
     client = llm_client or LLMClient(model="fast")
     try:
         raw = client.complete(
-            system_prompt=effective_prompt,
+            system_prompt=rendered_prompt,
             user_prompt=user_prompt,
             temperature=0.3,
             max_tokens=400,

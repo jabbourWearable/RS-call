@@ -241,3 +241,43 @@
 
     </div>
 }
+
+<!-- ─── Org-level default AI prompts (owner only, feature 035) ─────────────── -->
+@if (isOwner()) {
+    <div class="mt-[25px]">
+        <h5 class="!text-lg !mb-[4px]">{{ 'ORG_PROMPTS.SECTION_TITLE' | translate }}</h5>
+        <p class="text-xs text-gray-400 mb-[16px]">{{ 'ORG_PROMPTS.SECTION_HELPER' | translate }}</p>
+
+        @if (promptsError) {
+            <p class="text-xs text-red-500 mb-[10px]">{{ promptsError }}</p>
+        }
+
+        <div class="rounded-md border border-gray-200 dark:border-[#172036] bg-white dark:bg-[#0c1427] p-[16px] space-y-[16px]">
+            <app-prompt-editor
+                promptType="summary"
+                labelKey="CAMPAIGN_SETTINGS.SUMMARY_PROMPT_LABEL"
+                helperKey="ORG_PROMPTS.SUMMARY_HELPER"
+                samplePlaceholderKey="CAMPAIGN_SETTINGS.TEST_SAMPLE_TRANSCRIPT_PLACEHOLDER"
+                [value]="orgSummaryValue"
+                [hasOverride]="orgSummaryHasOverride"
+                [saving]="orgSummarySaving"
+                (save)="onSaveOrgSummary($event)"
+                (revert)="onRevertOrgSummary()"
+            ></app-prompt-editor>
+
+            <div class="border-t border-gray-100 dark:border-[#172036] pt-[16px]">
+                <app-prompt-editor
+                    promptType="briefing"
+                    labelKey="CAMPAIGN_SETTINGS.BRIEFING_PROMPT_LABEL"
+                    helperKey="ORG_PROMPTS.BRIEFING_HELPER"
+                    samplePlaceholderKey="CAMPAIGN_SETTINGS.TEST_SAMPLE_HISTORY_PLACEHOLDER"
+                    [value]="orgBriefingValue"
+                    [hasOverride]="orgBriefingHasOverride"
+                    [saving]="orgBriefingSaving"
+                    (save)="onSaveOrgBriefing($event)"
+                    (revert)="onRevertOrgBriefing()"
+                ></app-prompt-editor>
+            </div>
+        </div>
+    </div>
+}

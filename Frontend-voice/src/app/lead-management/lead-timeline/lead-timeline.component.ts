@@ -5,11 +5,13 @@ import { TranslateModule } from '@ngx-translate/core';
 import { CallStatusInfo, LeadManagementItem, TimelineEvent } from '../lead-management.models';
 import { LeadService } from '../../services/leads/lead.service';
 import { LeadBriefing } from '../../services/leads/lead.models';
+import { AiSection, AiSectionsComponent } from '../../common/ai-sections/ai-sections.component';
+import { StructuredSummary } from '../../services/lead-management/lead-management-api.models';
 
 @Component({
     selector: 'app-lead-timeline',
     standalone: true,
-    imports: [CommonModule, FormsModule, TranslateModule],
+    imports: [CommonModule, FormsModule, TranslateModule, AiSectionsComponent],
     templateUrl: './lead-timeline.component.html',
     styleUrls: ['./lead-timeline.component.scss'],
 })
@@ -226,8 +228,32 @@ export class LeadTimelineComponent implements OnChanges {
         return ev.id;
     }
 
+    /** Legacy 6-key structured summary (object shape, not the generic envelope). */
     isStructured(event: TimelineEvent): boolean {
-        return event.type === 'ai_summary' && event.summary_status === 'available' && !!event.summary_sections;
+        return event.type === 'ai_summary'
+            && event.summary_status === 'available'
+            && !!event.summary_sections
+            && !Array.isArray(event.summary_sections);
+    }
+
+    /** New generic sections envelope (feature 035) — an array of AiSection. */
+    isGenericStructured(event: TimelineEvent): boolean {
+        return event.type === 'ai_summary'
+            && event.summary_status === 'available'
+            && Array.isArray(event.summary_sections);
+    }
+
+    /** The generic sections array for the template (null when not the new shape). */
+    genericSections(event: TimelineEvent): AiSection[] | null {
+        return Array.isArray(event.summary_sections)
+            ? (event.summary_sections as AiSection[])
+            : null;
+    }
+
+    /** The legacy 6-key summary object for the template (null when not that shape). */
+    legacySummary(event: TimelineEvent): StructuredSummary | null {
+        const s = event.summary_sections;
+        return s && !Array.isArray(s) ? (s as StructuredSummary) : null;
     }
 
     isGenerating(event: TimelineEvent): boolean {
@@ -254,6 +280,7 @@ export class LeadTimelineComponent implements OnChanges {
             && !this.isFailed(event)
             && !this.isEmpty(event)
             && !this.isStructured(event)
+            && !this.isGenericStructured(event)
             && !this.isLegacy(event);
     }
 
