@@ -7,12 +7,19 @@
     "CONTACT": "Contact",
     "ADMIN": "Admin",
     "LOGIN": "Login",
-    "REGISTER": "Start Free"
+    "REGISTER": "Start for free"
   },
   "BANNER": {
     "TITLE": "The AI Calling System That Helps Your Reps Close More Deals",
     "DESC": "Kolligent is a next-generation AI-powered auto-dialer. Automate your outbound calls, prioritize your best leads, and get AI summaries after every call — so your team spends time selling, not dialing.",
-    "CTA": "Start for free"
+    "CTA": "Start for free",
+    "TRUST": "Free to start · No credit card · Up and running in a day"
+  },
+  "TRUST": {
+    "HEBREW": { "TITLE": "AI built for Hebrew", "DESC": "Transcription and call summaries built for Hebrew — not machine-translated." },
+    "CLOUD": { "TITLE": "No hardware, all cloud", "DESC": "Works in any browser. No desk phone, no dedicated IP, no IT setup." },
+    "FAST": { "TITLE": "Live within a day", "DESC": "Onboarding, campaigns, and agents ready in one business day." },
+    "FLEX": { "TITLE": "No commitment", "DESC": "Free to start. Cancel anytime, no penalties." }
   },
   "KEY_FEATURES": {
     "BADGE": "Key Features",
@@ -46,7 +53,7 @@
     },
     "INTEGRATION": {
       "TITLE": "Seamless Integrations",
-      "DESC": "Connect Kolligent to your CRM, WhatsApp, Make, Zapier, and more — no code needed, no dedicated hardware required."
+      "DESC": "Connect Kolligent to WhatsApp, Make, Zapier, and more — no code, no dedicated hardware. Native CRM integrations are coming soon."
     },
     "SUMMARY": {
       "INITIALS": "DL",
@@ -134,7 +141,7 @@
   },
   "SIGNUP": {
     "BADGE": "Start Now",
-    "TITLE": "Ready to improve your sales by hundreds of percent?",
+    "TITLE": "Start calling smarter — free, in under a day.",
     "SUBTITLE": "More calls, smarter leads, zero wasted time.",
     "FREE_TRIAL": "Get free access and a free trial:",
     "NO_COMMITMENT": "<< No commitment  <>  No payment >>",
@@ -151,7 +158,7 @@
     "BT_MARKETING": "Marketing",
     "BT_OTHER": "Other",
     "COMMENTS_PLACEHOLDER": "Comments or requirements from the system (optional)",
-    "SUBMIT": "I Want to Try",
+    "SUBMIT": "Get my free access",
     "SENDING": "Sending...",
     "SUCCESS_TITLE": "We received your request!",
     "SUCCESS_DESC": "We'll be in touch shortly.",

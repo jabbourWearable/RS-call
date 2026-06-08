@@ -18,7 +18,7 @@ export class FpNavbarComponent {
     constructor(private signupModalService: SignupModalService) {}
 
     openSignup(): void {
-        this.signupModalService.open();
+        this.signupModalService.open('nav');
     }
 
     classApplied = false;

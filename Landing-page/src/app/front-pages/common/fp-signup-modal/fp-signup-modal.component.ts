@@ -5,6 +5,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 import emailjs from '@emailjs/browser';
 import { SignupModalService } from '../../../services/signup-modal.service';
+import { AnalyticsService } from '../../../services/analytics.service';
 import { environment } from '../../../../environments/environment';
 
 type FormState = 'idle' | 'loading' | 'success' | 'error';
@@ -34,7 +35,10 @@ export class FpSignupModalComponent implements OnInit, OnDestroy {
         'BT_TELECOM', 'BT_RETAIL', 'BT_MARKETING', 'BT_OTHER'
     ];
 
-    constructor(private signupModalService: SignupModalService) {}
+    constructor(
+        private signupModalService: SignupModalService,
+        private analytics: AnalyticsService,
+    ) {}
 
     ngOnInit(): void {
         this.sub = this.signupModalService.open$.subscribe(() => this.open());
@@ -71,6 +75,10 @@ export class FpSignupModalComponent implements OnInit, OnDestroy {
     async submit(): Promise<void> {
         if (!this.name.trim() || !this.phone.trim() || !this.agents) return;
 
+        // Non-PII funnel props only — never log name/phone.
+        const props = { agents: this.agents, businessType: this.businessType || 'none' };
+        this.analytics.track('signup_submit', props);
+
         this.state = 'loading';
         try {
             await emailjs.send(
@@ -86,8 +94,10 @@ export class FpSignupModalComponent implements OnInit, OnDestroy {
                 environment.emailjsPublicKey
             );
             this.state = 'success';
+            this.analytics.track('signup_success', props);
         } catch {
             this.state = 'error';
+            this.analytics.track('signup_error', props);
         }
     }
 
