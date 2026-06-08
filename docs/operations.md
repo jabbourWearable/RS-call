@@ -83,11 +83,18 @@ These `docs/` files are kept in sync with the code by a GitHub Action:
   [`.github/prompts/update-docs.md`](../.github/prompts/update-docs.md), and — if any doc
   changed — opens a **`docs: sync` pull request** for review (it never commits straight to
   `main`, which also prevents an infinite trigger loop).
+- **Auth:** uses a **Claude subscription (Max/Pro)** via an OAuth token — no Anthropic API key
+  needed. Runs consume your subscription quota, not API credits.
 - **One-time setup required:**
-  1. Add an `ANTHROPIC_API_KEY` repository secret (Settings → Secrets and variables → Actions).
-     This is a **Claude Console API key** (uses API credits per run), not your Claude.ai login.
-  2. Enable **Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+  1. On your machine (already logged in to Claude Code), run **`claude setup-token`**. It opens a
+     browser, then prints a long-lived (~1-year) OAuth token. Requires a paid Max/Pro plan.
+  2. Add that token as a repository secret named **`CLAUDE_CODE_OAUTH_TOKEN`**
+     (Settings → Secrets and variables → Actions).
+  3. Enable **Settings → Actions → General → "Allow GitHub Actions to create and approve pull
      requests"** — otherwise the `GITHUB_TOKEN` can't open the `docs: sync` PR.
+
+  > The workflow runs `claude -p` **without** `--bare`, because bare mode skips OAuth-token auth.
+  > Rotate the token (~yearly) by re-running `claude setup-token` and updating the secret.
 
 To refresh docs manually instead, run Claude Code locally with the same prompt, or rebuild the
 knowledge graph first with `/understand-anything:understand --full` and re-generate.
