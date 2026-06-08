@@ -164,10 +164,21 @@ class CallService:
                 "lead_name": lead.name
             }
 
+        except HTTPException:
+            await db.rollback()
+            raise
         except Exception as e:
             await db.rollback()
-            print(f"❌ Twilio Error: {e}")
-            raise HTTPException(status_code=500, detail="Failed to initiate call.")
+            import traceback
+            traceback.print_exc()
+            print(f"❌ start_call failed: {e!r}")
+            # TODO(debug): surface the real cause in the response while we
+            # diagnose the prod 500. Revert `detail` to a generic message
+            # once the root cause is fixed.
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to initiate call: {type(e).__name__}: {e}",
+            )
 
     # ── 2. HANDLE STATUS WEBHOOK ─────────────────────────────────────────────
 

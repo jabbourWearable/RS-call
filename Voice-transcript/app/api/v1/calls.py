@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, Depends
+from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -53,12 +53,23 @@ async def start_call(
     db: AsyncSession = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    return await CallService.start_call(
-        db=db,
-        lead_id=payload.lead_id,
-        campaign_id=payload.campaign_id,
-        current_user=current_user,
-    )
+    try:
+        return await CallService.start_call(
+            db=db,
+            lead_id=payload.lead_id,
+            campaign_id=payload.campaign_id,
+            current_user=current_user,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        # TODO(debug): surface the real cause while we diagnose the prod 500.
+        # Revert to a generic 500 once the root cause is fixed.
+        logger.exception("start_call failed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"start_call failed: {type(e).__name__}: {e}",
+        )
 
 
 @router.post("/token", summary="Generate Twilio Access Token for browser calling")
