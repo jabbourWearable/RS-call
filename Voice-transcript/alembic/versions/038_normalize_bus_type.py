@@ -1,7 +1,7 @@
 """normalize organization.bus_type to canonical business types
 
 Revision ID: 038_normalize_bus_type
-Revises: 036_add_meeting_status
+Revises: 037_org_prompt_defaults
 Create Date: 2026-06-05 00:00:00.000000
 
 Feature 036-realestate-market-briefing. The org `bus_type` becomes a constrained
@@ -18,12 +18,11 @@ Idempotent (re-running is a no-op). The downgrade is intentionally a no-op:
 the original free-text values are not recoverable and there is nothing to undo
 for the new value space.
 
-MERGE NOTE: on this feature branch the head is ``036_add_meeting_status``. The
-shared dev DB currently sits on feature-035's ``037_org_prompt_defaults`` (an
-unmerged sibling branch not present in this tree), so this migration is
-intentionally NOT applied here. When 035 and this branch merge, rebase
-``down_revision`` onto the combined head so alembic has a single linear head,
-then run ``alembic upgrade head``.
+MERGE NOTE (resolved): the shared DB sits on feature-035's
+``037_org_prompt_defaults``. To give alembic a single linear head, ``037`` has
+been restored into this tree and this migration's ``down_revision`` rebased onto
+it, so the chain is now ``036 -> 037 -> 038``. ``alembic upgrade head`` against a
+DB already at ``037`` therefore applies only this migration.
 """
 from typing import Sequence, Union
 
@@ -31,7 +30,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = '038_normalize_bus_type'
-down_revision: Union[str, None] = '036_add_meeting_status'
+down_revision: Union[str, None] = '037_org_prompt_defaults'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
