@@ -1,12 +1,9 @@
 # Claude / AI tooling
 .claude/
 claude-created/
-CLAUDE.md
 
 # Specs & documentation
 specs/
-*.md
-!README.md
 
 # GitHub automation / wiki
 .wiki-guidelines/
