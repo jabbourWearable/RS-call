@@ -1,11 +1,14 @@
 """
 Sync tests for structured call summary generation.
-Tests run against the real LLMService logic with a mocked LLMClient.complete.
+Tests run against the real LLMService logic with a mocked
+`LLMClient.complete_with_usage` (the method analyze_call actually calls — it
+returns a `(text, input_tokens, output_tokens)` tuple). Patching the wrong
+method previously let these tests hit the live Groq API.
 Per project testing preferences: basic sync tests, no end-to-end flows.
 """
 import asyncio
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -31,12 +34,17 @@ def _run(coro):
     return asyncio.run(coro)
 
 
+def _usage(text):
+    """complete_with_usage returns (text, input_tokens, output_tokens)."""
+    return (text, 100, 50)
+
+
 class TestParsesStructuredLLMResponse:
     """T006 — Given a valid structured JSON from LLM, analyze_call returns expected shape."""
 
     def test_parses_structured_llm_response(self):
         service = LLMService()
-        with patch.object(service.client, "complete", return_value=VALID_SECTIONS_JSON):
+        with patch.object(service.client, "complete_with_usage", return_value=_usage(VALID_SECTIONS_JSON)):
             result = _run(service.analyze_call(SAMPLE_TRANSCRIPT))
 
         assert result["summary_status"] == "available"
@@ -53,7 +61,7 @@ class TestParsesStructuredLLMResponse:
 
     def test_preserves_legacy_fields_alongside_sections(self):
         service = LLMService()
-        with patch.object(service.client, "complete", return_value=VALID_SECTIONS_JSON):
+        with patch.object(service.client, "complete_with_usage", return_value=_usage(VALID_SECTIONS_JSON)):
             result = _run(service.analyze_call(SAMPLE_TRANSCRIPT))
 
         assert "summary" in result
@@ -67,7 +75,7 @@ class TestFallsBackOnMalformedResponse:
 
     def test_falls_back_to_failed_on_malformed_response(self):
         service = LLMService()
-        with patch.object(service.client, "complete", return_value="שלום, לא הצלחתי לנתח."):
+        with patch.object(service.client, "complete_with_usage", return_value=_usage("שלום, לא הצלחתי לנתח.")):
             result = _run(service.analyze_call(SAMPLE_TRANSCRIPT))
 
         assert result["summary_status"] == "failed"
@@ -76,7 +84,7 @@ class TestFallsBackOnMalformedResponse:
 
     def test_falls_back_on_empty_response(self):
         service = LLMService()
-        with patch.object(service.client, "complete", return_value=""):
+        with patch.object(service.client, "complete_with_usage", return_value=_usage("")):
             result = _run(service.analyze_call(SAMPLE_TRANSCRIPT))
 
         assert result["summary_status"] == "failed"
@@ -86,7 +94,7 @@ class TestFallsBackOnMalformedResponse:
         """JSON that is valid but has none of the meaningful section keys."""
         service = LLMService()
         empty_json = json.dumps({"unrelated_key": "value"})
-        with patch.object(service.client, "complete", return_value=empty_json):
+        with patch.object(service.client, "complete_with_usage", return_value=_usage(empty_json)):
             result = _run(service.analyze_call(SAMPLE_TRANSCRIPT))
 
         assert result["summary_status"] == "failed"
@@ -103,9 +111,9 @@ class TestCampaignPromptOverride:
         def capture_complete(system_prompt, user_prompt, **kwargs):
             captured_prompts["system"] = system_prompt
             captured_prompts["user"] = user_prompt
-            return VALID_SECTIONS_JSON
+            return _usage(VALID_SECTIONS_JSON)
 
-        with patch.object(service.client, "complete", side_effect=capture_complete):
+        with patch.object(service.client, "complete_with_usage", side_effect=capture_complete):
             result = _run(service.analyze_call(SAMPLE_TRANSCRIPT, prompt_override=custom_prompt))
 
         assert result["prompt_version_used"] == "campaign_override"
@@ -117,9 +125,9 @@ class TestCampaignPromptOverride:
 
         def capture_complete(system_prompt, user_prompt, **kwargs):
             captured_prompts["user"] = user_prompt
-            return VALID_SECTIONS_JSON
+            return _usage(VALID_SECTIONS_JSON)
 
-        with patch.object(service.client, "complete", side_effect=capture_complete):
+        with patch.object(service.client, "complete_with_usage", side_effect=capture_complete):
             result = _run(service.analyze_call(SAMPLE_TRANSCRIPT, prompt_override=None))
 
         assert result["prompt_version_used"] == "default"
@@ -134,7 +142,7 @@ class TestProductionAndTestPathParity:
         """Same fixture transcript → same section key set on both calls (simulates path parity)."""
         service = LLMService()
 
-        with patch.object(service.client, "complete", return_value=VALID_SECTIONS_JSON):
+        with patch.object(service.client, "complete_with_usage", return_value=_usage(VALID_SECTIONS_JSON)):
             result_a = _run(service.analyze_call(SAMPLE_TRANSCRIPT))
             result_b = _run(service.analyze_call(SAMPLE_TRANSCRIPT))
 

@@ -1,0 +1,27 @@
+# Throwaway Postgres for running the test suite against a local, disposable DB
+# instead of the live cloud database. Used by CI and by anyone who wants to flip
+# local testing off the real DB (see TESTING.md).
+#
+#   docker compose -f docker-compose.test.yml up -d
+#   cp .env.test.example .env.test     # has TEST_DATABASE_URL pointing here
+#   pytest
+#   docker compose -f docker-compose.test.yml down
+#
+# Port 5433 (not 5432) so it never collides with a real local Postgres. Data
+# lives in tmpfs: fast, and wiped whenever the container restarts.
+services:
+  test-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: voice_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d voice_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10

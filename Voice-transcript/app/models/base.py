@@ -277,7 +277,9 @@ class Call(SQLModel, table=True):
     user_id: UUID = Field(foreign_key="user.user_id")
     contact_id: Optional[UUID] = Field(default=None, foreign_key="contact.contact_id")
     campaign_id: Optional[UUID] = Field(default=None, foreign_key="campaign.campaign_id")
-    lead_id: Optional[UUID] = Field(default=None, foreign_key="lead.lead_id")
+    # ondelete CASCADE mirrors migration 6f903a8a1ee5 (call_lead_id_fkey) so the
+    # model-built (create_all) schema matches prod.
+    lead_id: Optional[UUID] = Field(default=None, foreign_key="lead.lead_id", ondelete="CASCADE")
 
     twilio_sid: Optional[str] = Field(default=None, index=True)
     recording_sid: Optional[str] = Field(default=None)
@@ -341,7 +343,7 @@ class CallAnalysis(SQLModel, table=True):
 # =========================
 class LeadBriefing(SQLModel, table=True):
     briefing_id: UUID = Field(default_factory=uuid4, primary_key=True)
-    lead_id: UUID = Field(foreign_key="lead.lead_id", unique=True, index=True)
+    lead_id: UUID = Field(foreign_key="lead.lead_id", unique=True, index=True, ondelete="CASCADE")
     org_id: UUID = Field(foreign_key="organization.org_id", index=True)
 
     briefing_text: str
@@ -357,7 +359,7 @@ class LeadBriefing(SQLModel, table=True):
 # =========================
 class LeadComment(SQLModel, table=True):
     comment_id: UUID = Field(default_factory=uuid4, primary_key=True)
-    lead_id: UUID = Field(foreign_key="lead.lead_id", index=True)
+    lead_id: UUID = Field(foreign_key="lead.lead_id", index=True, ondelete="CASCADE")
     org_id: UUID = Field(foreign_key="organization.org_id", index=True)
     user_id: UUID = Field(foreign_key="user.user_id")
 
@@ -374,7 +376,7 @@ class LeadComment(SQLModel, table=True):
 # =========================
 class LeadStatusHistory(SQLModel, table=True):
     history_id: UUID = Field(default_factory=uuid4, primary_key=True)
-    lead_id: UUID = Field(foreign_key="lead.lead_id", index=True)
+    lead_id: UUID = Field(foreign_key="lead.lead_id", index=True, ondelete="CASCADE")
     org_id: UUID = Field(foreign_key="organization.org_id", index=True)
     user_id: UUID = Field(foreign_key="user.user_id")
 

@@ -35,9 +35,10 @@ _SAMPLE_DEALS = [
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
-def _register(client, *, plan="pro"):
+def _register(client, admin_headers, *, plan="pro"):
+    # /register is platform-admin gated (feature 032) — pass the admin token.
     suffix = uuid.uuid4().hex[:10]
-    resp = client.post("/api/v1/auth/register", json={
+    resp = client.post("/api/v1/auth/register", headers=admin_headers, json={
         "org_name": f"REOrg-{suffix}",
         "plan": plan,
         "full_name": "RE Owner",
@@ -98,8 +99,8 @@ def _capturing_complete(captured: dict):
 
 # ── US1 ──────────────────────────────────────────────────────────────────────
 
-def test_realestate_with_property_uses_market_block(client, monkeypatch):
-    org = _register(client)
+def test_realestate_with_property_uses_market_block(client, platform_admin_headers, monkeypatch):
+    org = _register(client, platform_admin_headers)
     _set_bus_type(client, org["headers"], "real_estate")
     cid = _make_campaign(client, org["headers"])
     lid = _make_lead(client, org["headers"], cid, {"עיר": _unique_city(), "רחוב": "ארלוזורוב", "חדרים": 4})
@@ -118,8 +119,8 @@ def test_realestate_with_property_uses_market_block(client, monkeypatch):
     client.delete(f"/api/v1/leads/{cid}/{lid}", headers=org["headers"])
 
 
-def test_agency_org_unchanged(client, monkeypatch):
-    org = _register(client)
+def test_agency_org_unchanged(client, platform_admin_headers, monkeypatch):
+    org = _register(client, platform_admin_headers)
     _set_bus_type(client, org["headers"], "agency")
     cid = _make_campaign(client, org["headers"])
     lid = _make_lead(client, org["headers"], cid, {"עיר": _unique_city(), "רחוב": "ארלוזורוב"})
@@ -143,8 +144,8 @@ def test_agency_org_unchanged(client, monkeypatch):
     client.delete(f"/api/v1/leads/{cid}/{lid}", headers=org["headers"])
 
 
-def test_campaign_override_wins_and_block_injected(client, monkeypatch):
-    org = _register(client)
+def test_campaign_override_wins_and_block_injected(client, platform_admin_headers, monkeypatch):
+    org = _register(client, platform_admin_headers)
     _set_bus_type(client, org["headers"], "real_estate")
     cid = _make_campaign(client, org["headers"])
     custom = "פרומפט מותאם לקמפיין: התמקד בתקציב."
@@ -169,10 +170,10 @@ def test_campaign_override_wins_and_block_injected(client, monkeypatch):
     client.delete(f"/api/v1/leads/{cid}/{lid}", headers=org["headers"])
 
 
-def test_free_plan_with_minutes_allowed(client, monkeypatch):
+def test_free_plan_with_minutes_allowed(client, platform_admin_headers, monkeypatch):
     """Feature 036 change: briefings are available on Free while the org still
     has free calling minutes (a fresh org has used 0 of its 30)."""
-    org = _register(client, plan="free")
+    org = _register(client, platform_admin_headers, plan="free")
     _set_bus_type(client, org["headers"], "real_estate")
     cid = _make_campaign(client, org["headers"])
     lid = _make_lead(client, org["headers"], cid, {"עיר": _unique_city(), "רחוב": "ארלוזורוב"})
@@ -189,8 +190,8 @@ def test_free_plan_with_minutes_allowed(client, monkeypatch):
 
 # ── US2 (no-property + degrade) — T016 ───────────────────────────────────────
 
-def test_realestate_no_property_skips_fetch(client, monkeypatch):
-    org = _register(client)
+def test_realestate_no_property_skips_fetch(client, platform_admin_headers, monkeypatch):
+    org = _register(client, platform_admin_headers)
     _set_bus_type(client, org["headers"], "real_estate")
     cid = _make_campaign(client, org["headers"])
     lid = _make_lead(client, org["headers"], cid, {"חדרים": 3, "תקציב": 6500})  # no location
@@ -214,8 +215,8 @@ def test_realestate_no_property_skips_fetch(client, monkeypatch):
     client.delete(f"/api/v1/leads/{cid}/{lid}", headers=org["headers"])
 
 
-def test_realestate_degrades_when_no_deals(client, monkeypatch):
-    org = _register(client)
+def test_realestate_degrades_when_no_deals(client, platform_admin_headers, monkeypatch):
+    org = _register(client, platform_admin_headers)
     _set_bus_type(client, org["headers"], "real_estate")
     cid = _make_campaign(client, org["headers"])
     lid = _make_lead(client, org["headers"], cid, {"עיר": _unique_city(), "רחוב": "ארלוזורוב"})

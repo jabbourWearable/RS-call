@@ -43,7 +43,10 @@ def test_summary_gating():
 
 
 def test_briefing_gating():
-    assert plans.allows_briefing("free") is False
+    # Feature 036: both tiers are AI-capable for briefings. Free's usage is
+    # bounded by the 30-minute allowance (enforced at the AI boundary), NOT by
+    # this capability flag — see app/core/plans.py.
+    assert plans.allows_briefing("free") is True
     assert plans.allows_briefing("pro") is True
 
 

@@ -70,3 +70,6 @@ redis-plan/
 AWS/
 
 dev.sh
+.gstack/
+.understand-anything/
+instagram-launch/

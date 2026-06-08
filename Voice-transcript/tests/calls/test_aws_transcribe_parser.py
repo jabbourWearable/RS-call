@@ -22,7 +22,9 @@ from app.integrations.aws_transcribe import TranscribeClient
 
 
 def _run(coro):
-    return asyncio.get_event_loop().run_until_complete(coro)
+    # asyncio.run (not get_event_loop) so this stays correct after the session
+    # TestClient has closed its event loop in a full-suite run.
+    return asyncio.run(coro)
 
 
 def _patch_httpx_response(payload: dict):
