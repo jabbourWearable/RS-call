@@ -47,6 +47,22 @@
     "INTEGRATION": {
       "TITLE": "Seamless Integrations",
       "DESC": "Connect Kolligent to your CRM, WhatsApp, Make, Zapier, and more — no code needed, no dedicated hardware required."
+    },
+    "SUMMARY": {
+      "INITIALS": "DL",
+      "CONTACT": "Dana Levi",
+      "SUBTITLE": "Sales call · Today 14:32 · 4:12 min",
+      "KEYPOINTS_TITLE": "Key points",
+      "KP1": "Interested in the Pro plan for an 8-rep team",
+      "KP2": "Estimated budget of ₪2,000 / month",
+      "KP3": "Requested a demo next week",
+      "ACTIONS_TITLE": "Action items",
+      "ACTION1": "Send a tailored price quote",
+      "ACTION2": "Schedule a demo meeting",
+      "SENTIMENT_TITLE": "Sentiment",
+      "SENTIMENT_VALUE": "Positive",
+      "REMINDER_TITLE": "Follow-up reminder",
+      "REMINDER_WHEN": "Tomorrow, 10:00 · Dana Levi"
     }
   },
   "TEAM": {

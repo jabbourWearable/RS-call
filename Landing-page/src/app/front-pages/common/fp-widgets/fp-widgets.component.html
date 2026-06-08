@@ -3,10 +3,67 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-[25px] items-center">
             <div class="relative">
                 <div class="md:max-w-[600px] lg:max-w-[400px] xl:max-w-[510px] p-[15px] md:p-[25px] xl:py-[27px] xl:px-[34px] rounded-[7px] bg-white/[.54] dark:bg-black/[.54] border border-white/[.10] dark:border-black/[.10] backdrop-blur-[5.4px]">
-                    <img src="images/front-pages/order-summary.png" class="inline-block" alt="order-summary-image">
+                    <div class="rtl:text-right ltr:text-left">
+                        <div class="flex items-center justify-between mb-[16px] md:mb-[20px]">
+                            <div class="flex items-center gap-[10px] md:gap-[12px]">
+                                <div class="w-[40px] h-[40px] md:w-[46px] md:h-[46px] rounded-full flex items-center justify-center text-white !font-bold text-[14px] md:text-[16px] shrink-0" style="background:linear-gradient(135deg,#605DFF,#9135E8)">{{ 'WIDGETS.SUMMARY.INITIALS' | translate }}</div>
+                                <div>
+                                    <p class="!text-[14px] md:!text-[16px] !font-semibold !mb-[2px] !leading-tight">{{ 'WIDGETS.SUMMARY.CONTACT' | translate }}</p>
+                                    <p class="!text-[11px] md:!text-[12px] text-gray-500 dark:text-gray-400 !mb-0 !leading-tight">{{ 'WIDGETS.SUMMARY.SUBTITLE' | translate }}</p>
+                                </div>
+                            </div>
+                            <span class="inline-flex items-center gap-[4px] text-[10px] md:text-[11px] !font-semibold text-white rounded-full px-[9px] py-[4px] shrink-0" style="background:linear-gradient(135deg,#605DFF,#9135E8)">
+                                <i class="material-symbols-outlined !text-[13px] leading-none">auto_awesome</i>
+                                AI
+                            </span>
+                        </div>
+                        <p class="!text-[11px] md:!text-[12px] !font-semibold text-gray-400 dark:text-gray-500 !mb-[8px] uppercase tracking-wide">{{ 'WIDGETS.SUMMARY.KEYPOINTS_TITLE' | translate }}</p>
+                        <ul class="space-y-[7px] md:space-y-[9px] mb-[16px] md:mb-[20px]">
+                            <li class="flex items-start gap-[8px] text-[13px] md:text-[14px] !leading-snug">
+                                <span class="mt-[7px] w-[6px] h-[6px] rounded-full shrink-0" style="background:#605DFF"></span>
+                                <span>{{ 'WIDGETS.SUMMARY.KP1' | translate }}</span>
+                            </li>
+                            <li class="flex items-start gap-[8px] text-[13px] md:text-[14px] !leading-snug">
+                                <span class="mt-[7px] w-[6px] h-[6px] rounded-full shrink-0" style="background:#7A45EF"></span>
+                                <span>{{ 'WIDGETS.SUMMARY.KP2' | translate }}</span>
+                            </li>
+                            <li class="flex items-start gap-[8px] text-[13px] md:text-[14px] !leading-snug">
+                                <span class="mt-[7px] w-[6px] h-[6px] rounded-full shrink-0" style="background:#9135E8"></span>
+                                <span>{{ 'WIDGETS.SUMMARY.KP3' | translate }}</span>
+                            </li>
+                        </ul>
+                        <p class="!text-[11px] md:!text-[12px] !font-semibold text-gray-400 dark:text-gray-500 !mb-[8px] uppercase tracking-wide">{{ 'WIDGETS.SUMMARY.ACTIONS_TITLE' | translate }}</p>
+                        <ul class="space-y-[7px] md:space-y-[9px] mb-[16px] md:mb-[20px]">
+                            <li class="flex items-center gap-[8px] text-[13px] md:text-[14px]">
+                                <i class="material-symbols-outlined !text-[18px] text-primary-600 leading-none shrink-0">check_circle</i>
+                                <span>{{ 'WIDGETS.SUMMARY.ACTION1' | translate }}</span>
+                            </li>
+                            <li class="flex items-center gap-[8px] text-[13px] md:text-[14px]">
+                                <i class="material-symbols-outlined !text-[18px] text-primary-600 leading-none shrink-0">check_circle</i>
+                                <span>{{ 'WIDGETS.SUMMARY.ACTION2' | translate }}</span>
+                            </li>
+                        </ul>
+                        <div class="flex items-center justify-between pt-[14px] md:pt-[16px] border-t border-gray-200 dark:border-white/[.10]">
+                            <span class="text-[12px] md:text-[13px] text-gray-500 dark:text-gray-400">{{ 'WIDGETS.SUMMARY.SENTIMENT_TITLE' | translate }}</span>
+                            <span class="inline-flex items-center gap-[5px] text-[12px] md:text-[13px] !font-semibold text-primary-600 bg-primary-50 dark:bg-white/[.08] rounded-full px-[10px] py-[4px]">
+                                <i class="material-symbols-outlined !text-[15px] leading-none">sentiment_satisfied</i>
+                                {{ 'WIDGETS.SUMMARY.SENTIMENT_VALUE' | translate }}
+                            </span>
+                        </div>
+                    </div>
                 </div>
                 <div class="absolute ltr:right-0 rtl:left-0 ltr:lg:right-[30px] rtl:lg:left-[30px] max-w-[120px] md:max-w-[200px] lg:max-w-[219px] -mt-[15px] md:-mt-[17px] rounded-[4.294px] top-1/2 -translate-y-1/2 drop-shadow-xl">
-                    <img src="images/front-pages/courses-sales.jpg" class="inline-block rounded-[4.294px]" alt="courses-sales-image">
+                    <div class="bg-white dark:bg-[#0d0d0d] rounded-[4.294px] p-[12px] md:p-[15px]">
+                        <div class="flex items-center gap-[8px] md:gap-[11px] rtl:text-right ltr:text-left">
+                            <div class="w-[32px] h-[32px] md:w-[40px] md:h-[40px] rounded-full flex items-center justify-center shrink-0" style="background:linear-gradient(135deg,#605DFF,#9135E8)">
+                                <i class="material-symbols-outlined !text-[17px] md:!text-[21px] text-white leading-none">notifications_active</i>
+                            </div>
+                            <div>
+                                <p class="!text-[11px] md:!text-[13px] !font-semibold !mb-[2px] !leading-tight">{{ 'WIDGETS.SUMMARY.REMINDER_TITLE' | translate }}</p>
+                                <p class="!text-[10px] md:!text-[12px] text-gray-500 dark:text-gray-400 !mb-0 !leading-tight">{{ 'WIDGETS.SUMMARY.REMINDER_WHEN' | translate }}</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div>
