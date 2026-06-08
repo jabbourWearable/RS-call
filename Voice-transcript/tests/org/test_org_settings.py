@@ -26,9 +26,11 @@ class TestOrgSettingsUpdateRequest:
         assert req.max_phone_numbers is None
 
     def test_partial_update_bus_type_only(self):
+        # bus_type is normalized to a canonical value (feature 036): the
+        # free-text "Real Estate" maps to "real_estate".
         from app.api.v1.org_phone_numbers import OrgSettingsUpdateRequest
         req = OrgSettingsUpdateRequest(bus_type="Real Estate")
-        assert req.bus_type == "Real Estate"
+        assert req.bus_type == "real_estate"
 
     def test_full_update(self):
         from app.api.v1.org_phone_numbers import OrgSettingsUpdateRequest
@@ -36,7 +38,8 @@ class TestOrgSettingsUpdateRequest:
             org_name="Acme", bus_type="Retail", max_phone_numbers=5
         )
         assert req.org_name == "Acme"
-        assert req.bus_type == "Retail"
+        # Unknown business types normalize to "other" (feature 036).
+        assert req.bus_type == "other"
         assert req.max_phone_numbers == 5
 
     def test_rejects_org_name_too_short(self):
@@ -75,6 +78,8 @@ class TestOrgSettingsUpdateRequest:
 
 class TestOrgSettingsResponse:
     def test_serializes_from_dict(self):
+        # timezone / timezone_is_default are required on the response
+        # (feature 010-org-timezone-sync).
         from app.api.v1.org_phone_numbers import OrgSettingsResponse
         resp = OrgSettingsResponse(
             org_id=uuid4(),
@@ -83,12 +88,15 @@ class TestOrgSettingsResponse:
             bus_type="Real Estate",
             max_phone_numbers=2,
             num_agents=1,
+            timezone="Asia/Jerusalem",
+            timezone_is_default=True,
         )
         assert resp.org_name == "Acme"
         assert resp.plan == "free"
         assert resp.bus_type == "Real Estate"
         assert resp.max_phone_numbers == 2
         assert resp.num_agents == 1
+        assert resp.timezone == "Asia/Jerusalem"
 
     def test_bus_type_optional(self):
         from app.api.v1.org_phone_numbers import OrgSettingsResponse
@@ -98,6 +106,8 @@ class TestOrgSettingsResponse:
             plan="free",
             max_phone_numbers=2,
             num_agents=1,
+            timezone="Asia/Jerusalem",
+            timezone_is_default=True,
         )
         assert resp.bus_type is None
 

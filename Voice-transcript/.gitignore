@@ -1,4 +1,5 @@
 .env
+.env.test
 .venv/
 __pycache__/
 *.pyc
@@ -6,4 +7,15 @@ __pycache__/
 specs/
 ../
 Examples/
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Re-include intentionally-shared test docs/templates that the repo-root
+# .gitignore would otherwise drop (*.md and .env.* are ignored there).
+!TESTING.md
+!.env.test.example
 

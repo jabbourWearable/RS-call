@@ -87,6 +87,9 @@ class UserResponse(BaseModel):
     role: str
     is_active: bool
     created_at: datetime
+    # Org's IANA timezone — the frontend renders org-local times from it
+    # (feature 010-org-timezone-sync). Populated by the handlers below.
+    org_timezone: str
     model_config = {"from_attributes": True}
 
 
@@ -152,6 +155,7 @@ class RegisterResponse(BaseModel):
     user_id: UUID
     org_id: UUID
     role: str
+    org_timezone: str
     model_config = {"from_attributes": True}
 
 
@@ -163,7 +167,25 @@ class RefreshResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    org_timezone: str
 
+
+
+# ── Helpers ─────────────────────────────────────────────────────────────────
+
+def _user_response(user: User, org_timezone: str) -> UserResponse:
+    """Build a UserResponse with the org timezone grafted on (org_timezone is
+    required on the schema but is not a column on User)."""
+    return UserResponse(
+        user_id=user.user_id,
+        org_id=user.org_id,
+        email=user.email,
+        full_name=user.full_name,
+        role=user.role,
+        is_active=user.is_active,
+        created_at=user.created_at,
+        org_timezone=org_timezone,
+    )
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -193,7 +215,7 @@ async def create_user(
     db: AsyncSession = Depends(get_session),
     _: User = Depends(require_owner),
 ):
-    return await service.create_user(
+    user = await service.create_user(
         db=db,
         org_id=payload.org_id,
         email=payload.email,
@@ -201,6 +223,7 @@ async def create_user(
         password=payload.password,
         role=payload.role,
     )
+    return _user_response(user, await service.get_org_timezone(db, user.org_id))
 
 @router.post("/sign-in")
 async def sign_in(
@@ -297,8 +320,12 @@ async def sign_out(
 
 
 @router.get("/me", response_model=UserResponse)
-async def me(current_user: User = Depends(get_current_user)):
-    return current_user
+async def me(
+    db: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    tz = await service.get_org_timezone(db, current_user.org_id)
+    return _user_response(current_user, tz)
 
 
 @router.get("/users", response_model=list[UserResponse])
@@ -307,4 +334,6 @@ async def get_org_users(
     current_user: User = Depends(get_current_user),
 ):
     """Return all users belonging to the current user's organization."""
-    return await service.get_org_users(db=db, org_id=current_user.org_id)
+    users = await service.get_org_users(db=db, org_id=current_user.org_id)
+    tz = await service.get_org_timezone(db, current_user.org_id)
+    return [_user_response(u, tz) for u in users]

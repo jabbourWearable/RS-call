@@ -1,0 +1,10 @@
+# Test / development dependencies.
+# Install with:  pip install -r requirements-dev.txt
+#
+# Keeps the test toolchain reproducible (pytest is otherwise unpinned and not in
+# requirements.txt). The suite drives async code via asyncio.run(), so we do NOT
+# use pytest-asyncio — see TESTING.md. httpx (TestClient transport) is already
+# pinned in requirements.txt.
+-r requirements.txt
+pytest==9.0.3
+pytest-cov==7.1.0

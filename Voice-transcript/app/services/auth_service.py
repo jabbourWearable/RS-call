@@ -293,6 +293,9 @@ class AuthService:
             "user_id": str(user.user_id),
             "org_id": str(org.org_id),
             "role": user.role,
+            # Surface the org's timezone so the frontend renders org-local times
+            # from first login (feature 010-org-timezone-sync).
+            "org_timezone": org.timezone,
         }
     # ── SIGN IN ───────────────────────────────────────────────────────────────
 
@@ -356,6 +359,7 @@ class AuthService:
             "refresh_token": refresh_token,
             "token_type": "bearer",
             "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+            "org_timezone": await self.get_org_timezone(db, user.org_id),
         }
 
     # ── REFRESH TOKEN ─────────────────────────────────────────────────────────
@@ -403,6 +407,7 @@ class AuthService:
             "access_token": new_access_token,
             "refresh_token": new_refresh_token,
             "token_type": "bearer",
+            "org_timezone": await self.get_org_timezone(db, user.org_id),
         }
 
     # ── GET ORG USERS ─────────────────────────────────────────────────────────
@@ -414,6 +419,17 @@ class AuthService:
             .order_by(User.created_at)
         )
         return result.scalars().all()
+
+    # ── ORG TIMEZONE ──────────────────────────────────────────────────────────
+
+    async def get_org_timezone(self, db: AsyncSession, org_id: UUID) -> str:
+        """The org's IANA timezone, surfaced on auth responses so the frontend
+        renders org-local times (feature 010-org-timezone-sync). Falls back to
+        the system default if the org/column is somehow missing."""
+        row = await db.execute(
+            select(Organization.timezone).where(Organization.org_id == org_id)
+        )
+        return row.scalar() or "Asia/Jerusalem"
 
     # ── SIGN OUT ──────────────────────────────────────────────────────────────
 

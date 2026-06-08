@@ -35,22 +35,19 @@ Coverage:
 import uuid
 from datetime import datetime, timedelta
 import pytest
-from fastapi.testclient import TestClient
-
-from app.main import app
 
 
 # ── Shared fixtures ────────────────────────────────────────────────────────────
-
-@pytest.fixture(scope="session")
-def client():
-    with TestClient(app) as c:
-        yield c
+# `client` comes from tests/conftest.py — a single session-scoped TestClient.
+# This module previously defined its own, which created a second event loop and
+# corrupted the shared DB engine pool for test files that ran afterwards.
 
 
-def _register(client, suffix):
-    resp = client.post("/api/v1/auth/register", json={
+def _register(client, admin_headers, suffix):
+    # /register is platform-admin gated (feature 032) — pass the admin token.
+    resp = client.post("/api/v1/auth/register", headers=admin_headers, json={
         "org_name": f"MeetOrg-{suffix}",
+        "plan": "pro",  # pro → 10 seats, so _create_member has room (free = 2, already full)
         "full_name": "Meet Owner",
         "email": f"meet-{suffix}@example.com",
         "password": "Password123!",
@@ -65,12 +62,13 @@ def _register(client, suffix):
     }
 
 
-def _create_member(client, owner, suffix, role="member"):
+def _create_member(client, owner, suffix, admin_headers, role="member"):
     """Create an additional user in ``owner``'s org and return their auth context.
 
-    Uses the owner's headers to call /auth/CreateUsers (require_owner), then signs
-    the new user in to obtain their own bearer token. Returns the same shape as
-    ``_register`` (org_id, user_id, headers).
+    /auth/CreateUsers requires the owner role; the registered customer is only an
+    admin (feature 032 reserves owner for the platform), so we call it with the
+    platform-admin token (which IS an owner) and then sign the new user in to get
+    their own bearer token. Returns the same shape as ``_register``.
     """
     email = f"member-{suffix}@example.com"
     password = "Password123!"
@@ -83,7 +81,7 @@ def _create_member(client, owner, suffix, role="member"):
             "role": role,
             "org_id": owner["org_id"],
         },
-        headers=owner["headers"],
+        headers=admin_headers,
     )
     assert resp.status_code == 201, resp.text
     created = resp.json()
@@ -102,19 +100,19 @@ def _create_member(client, owner, suffix, role="member"):
 
 
 @pytest.fixture(scope="module")
-def org(client):
-    return _register(client, uuid.uuid4().hex[:8])
+def org(client, platform_admin_headers):
+    return _register(client, platform_admin_headers, uuid.uuid4().hex[:8])
 
 
 @pytest.fixture(scope="module")
-def member(client, org):
+def member(client, org, platform_admin_headers):
     """A non-admin (role='member') user in the same org as ``org``."""
-    return _create_member(client, org, uuid.uuid4().hex[:8])
+    return _create_member(client, org, uuid.uuid4().hex[:8], platform_admin_headers)
 
 
 @pytest.fixture(scope="module")
-def org2(client):
-    return _register(client, uuid.uuid4().hex[:8])
+def org2(client, platform_admin_headers):
+    return _register(client, platform_admin_headers, uuid.uuid4().hex[:8])
 
 
 @pytest.fixture

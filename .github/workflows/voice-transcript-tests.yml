@@ -1,0 +1,87 @@
+name: Voice-transcript tests
+
+# Runs the backend test suite on every PR (and feature-branch push) that touches
+# the backend. Tests run against an EPHEMERAL Postgres service container via
+# TEST_DATABASE_URL — never the live cloud DB. main already builds & pushes the
+# image (voice-transcript-docker.yml); this job gates merges into it.
+on:
+  pull_request:
+    paths:
+      - 'Voice-transcript/**'
+      - '.github/workflows/voice-transcript-tests.yml'
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'Voice-transcript/**'
+      - '.github/workflows/voice-transcript-tests.yml'
+
+concurrency:
+  group: voice-transcript-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./Voice-transcript
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: voice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d voice_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # The switch: conftest copies this onto DATABASE_URL and runs migrations.
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/voice_test
+      ENV: test
+      # Dummy values for the otherwise-required Settings fields (Twilio/AWS/LLM
+      # are mocked in tests — no real credentials in CI).
+      BASE_URL: http://localhost:8000
+      TWILIO_ACCOUNT_SID: ACtest
+      TWILIO_AUTH_TOKEN: test-twilio-auth-token
+      FROM_NUMBER: "+10000000000"
+      TWILIO_API_KEY: SKtest
+      TWILIO_API_SECRET: test-twilio-api-secret
+      TWILIO_TWIML_APP_SID: APtest
+      AWS_ACCESS_KEY_ID: test-aws-key
+      AWS_SECRET_ACCESS_KEY: test-aws-secret
+      AWS_REGION: eu-central-1
+      AWS_S3_BUCKET: test-bucket
+      SECRET_KEY: test-jwt-secret-key
+      REFRESH_SECRET_KEY: test-jwt-refresh-secret-key
+      # Integration tests register orgs through the platform-admin-gated
+      # /auth/register (feature 032): conftest seeds this admin + signs in.
+      PLATFORM_ADMIN_EMAIL: admin@example.com
+      PLATFORM_OWNER_PASSWORD: test-owner-password
+      # Non-empty so the Groq client constructs (it's mocked, never called).
+      GROQ_API_KEY: test-groq-key
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: Voice-transcript/requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run tests
+        # conftest runs `alembic upgrade head` against the service DB because
+        # TEST_DATABASE_URL is set; this exercises unit + integration tests.
+        run: pytest --cov=app --cov-report=term-missing
