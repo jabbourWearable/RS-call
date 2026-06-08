@@ -12,6 +12,6 @@ export class FpCtaComponent {
     constructor(private signupModalService: SignupModalService) {}
 
     openSignup(): void {
-        this.signupModalService.open();
+        this.signupModalService.open('final_cta');
     }
 }
