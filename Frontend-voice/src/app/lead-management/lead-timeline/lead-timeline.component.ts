@@ -268,7 +268,8 @@ export class LeadTimelineComponent implements OnChanges, OnDestroy {
     }
 
     isGenerating(event: TimelineEvent): boolean {
-        return event.type === 'ai_summary' && event.summary_status === 'generating';
+        return event.type === 'ai_summary'
+            && (event.summary_status === 'queued' || event.summary_status === 'generating');
     }
 
     isFailed(event: TimelineEvent): boolean {
@@ -276,7 +277,8 @@ export class LeadTimelineComponent implements OnChanges, OnDestroy {
     }
 
     isEmpty(event: TimelineEvent): boolean {
-        return event.type === 'ai_summary' && event.summary_status === 'empty';
+        return event.type === 'ai_summary'
+            && (event.summary_status === 'empty' || event.summary_status === 'skipped');
     }
 
     isLegacy(event: TimelineEvent): boolean {

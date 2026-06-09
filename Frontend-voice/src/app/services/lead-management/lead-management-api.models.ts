@@ -26,7 +26,7 @@ export interface ApiAiSummaryData {
     prompt_version_used?: PromptVersion | null;
 }
 
-export type SummaryStatus = 'generating' | 'available' | 'failed' | 'empty' | 'unstructured_legacy';
+export type SummaryStatus = 'queued' | 'generating' | 'available' | 'failed' | 'empty' | 'skipped' | 'unstructured_legacy';
 export type PromptVersion = 'default' | 'campaign_override';
 
 export interface StructuredSummaryTopic {

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 import re
 import httpx
@@ -16,6 +16,7 @@ from app.services.llm_service import LLMService
 from app.integrations.twilio_client import TwilioClient
 from app.integrations.aws_transcribe import TranscribeClient
 from app.core.config import settings
+from app.integrations import redis_client as _redis_client
 
 
 # =========================
@@ -323,13 +324,33 @@ class CallService:
             analysis.job_name = aws_res.get("job_name")
             analysis.s3_uri = aws_res.get("s3_uri")
             analysis.transcription_status = "processing"
-            
+            if analysis.summary_status not in {"available", "empty", "failed", "skipped"}:
+                analysis.summary_status = "queued"
+
             await db.commit()
+
+            # Invalidate the timeline cache so the loading entry is visible immediately.
+            if call.lead_id is not None:
+                await dashboard_service.invalidate_lm_for_lead(
+                    str(call.org_id), str(call.lead_id)
+                )
+
+            # Enqueue the 8-minute watchdog. Deterministic _job_id makes it idempotent.
+            if _redis_client.arq_pool is not None:
+                try:
+                    await _redis_client.arq_pool.enqueue_job(
+                        "summary_watchdog",
+                        str(call.call_id),
+                        _defer_by=timedelta(minutes=8),
+                        _job_id=f"summary_watchdog:{call.call_id}",
+                    )
+                except Exception:  # noqa: BLE001
+                    pass  # watchdog is best-effort; do not fail the webhook
 
             # RETURN FOR ROUTER: These keys trigger the background_tasks.add_task
             return {
-                "status": "processing", 
-                "transcription_job": analysis.job_name, 
+                "status": "processing",
+                "transcription_job": analysis.job_name,
                 "call_id": str(call.call_id)
             }
         except Exception as e:

@@ -78,14 +78,32 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
      */
     liveCallStatus: Record<string, 'transcribing' | 'summarizing'> = {};
 
+    /** Maps call_id → lead_id so the pill only shows on the matching lead's timeline. */
+    private callLeadMap: Record<string, string> = {};
+
+    // Backstop poller: fires every 30s (up to 4×) when the pill is showing, in
+    // case SSE was dead and the summary arrived without triggering a reload.
+    private backstopCount = 0;
+    private readonly BACKSTOP_MAX = 4;
+    private readonly BACKSTOP_INTERVAL_MS = 30_000;
+    private backstopSub?: Subscription;
+    private visibilityHandler?: () => void;
+
     /** True while any call in the user's org is mid-transcribe or mid-summarize. */
     get liveProcessingActive(): boolean {
         return Object.keys(this.liveCallStatus).length > 0;
     }
 
-    /** 'summarizing' takes precedence — it's the later phase. */
+    /** 'summarizing' takes precedence — it's the later phase.
+     *  Only considers calls attributed to the currently-selected lead (T019/T020). */
     get liveProcessingPhase(): 'transcribing' | 'summarizing' | null {
-        const values = Object.values(this.liveCallStatus);
+        const selectedLeadId = this.selectedLead?.lead_id;
+        const values = Object.entries(this.liveCallStatus)
+            .filter(([callId]) => {
+                const mapped = this.callLeadMap[callId];
+                return !mapped || !selectedLeadId || mapped === selectedLeadId;
+            })
+            .map(([, phase]) => phase);
         if (values.includes('summarizing')) return 'summarizing';
         if (values.includes('transcribing')) return 'transcribing';
         return null;
@@ -160,8 +178,19 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                 const callId = (ev as { call_id?: string }).call_id;
                 if (!callId) return;
 
+                const eventLeadId = (ev as { lead_id?: string | null }).lead_id ?? null;
+                if (eventLeadId && !this.callLeadMap[callId]) {
+                    this.callLeadMap = { ...this.callLeadMap, [callId]: eventLeadId };
+                }
+
                 switch (ev.type) {
                     case 'call.transcription.started':
+                        // beginAiProcessingFor covers: liveCallStatus + callLeadMap +
+                        // optimistic entry + backstop. This fires for both SSE-first
+                        // scenarios (page open when another session hangs up) and as a
+                        // no-op double-call when the hangup handler already ran.
+                        this.beginAiProcessingFor(callId);
+                        break;
                     case 'call.transcription.completed':
                         this.liveCallStatus = { ...this.liveCallStatus, [callId]: 'transcribing' };
                         break;
@@ -169,10 +198,18 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
                         this.liveCallStatus = { ...this.liveCallStatus, [callId]: 'summarizing' };
                         break;
                     case 'call.summary.completed': {
-                        const next = { ...this.liveCallStatus };
-                        delete next[callId];
-                        this.liveCallStatus = next;
-                        if (this.selectedLead) {
+                        const nextStatus = { ...this.liveCallStatus };
+                        delete nextStatus[callId];
+                        this.liveCallStatus = nextStatus;
+                        const nextMap = { ...this.callLeadMap };
+                        delete nextMap[callId];
+                        this.callLeadMap = nextMap;
+                        // SSE delivered the completion — backstop is no longer needed.
+                        this.stopAiBackstop();
+                        const matchesOpen = !eventLeadId
+                            ? !!this.selectedLead
+                            : this.selectedLead?.lead_id === eventLeadId;
+                        if (matchesOpen && this.selectedLead) {
                             this.loadTimeline(this.selectedLead.lead_id, { silent: true });
                         }
                         break;
@@ -183,6 +220,7 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
 
     ngOnDestroy(): void {
         this.rollService.cleanup();
+        this.stopAiBackstop();
         this.destroy$.next();
         this.destroy$.complete();
     }
@@ -720,7 +758,9 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
 
     onCallHungOut(callId: string | null): void {
         const effectiveCallId = callId ?? this.rollService.rollStats?.currentCallId ?? null;
-        // Route through optimistic hangup: UI already shows ended, backend fires in background.
+        if (effectiveCallId) {
+            this.beginAiProcessingFor(effectiveCallId);
+        }
         this.rollService.beginOptimisticHangup(effectiveCallId);
     }
 
@@ -730,15 +770,98 @@ export class LeadManagementComponent implements OnInit, OnDestroy {
         const effectiveCallId = callId ?? (
             this.isRollActive ? (this.rollService.rollStats?.currentCallId ?? null) : null
         );
-        // Route through optimistic hangup: UI already shows ended, backend fires in background.
+        if (effectiveCallId) {
+            this.beginAiProcessingFor(effectiveCallId);
+        }
         this.rollService.beginOptimisticHangup(effectiveCallId);
         this.activeCallId = null;
+    }
+
+    /**
+     * Shared entry-point for both manual hangup and roll hang-out.
+     * Sets the live phase to 'transcribing', records the call→lead mapping,
+     * injects an optimistic ai_summary card into the timeline so the agent
+     * sees loading immediately (before the recording webhook fires), and
+     * starts the backstop poller.
+     */
+    private beginAiProcessingFor(callId: string): void {
+        this.liveCallStatus = { ...this.liveCallStatus, [callId]: 'transcribing' };
+        if (this.selectedLead) {
+            this.callLeadMap = { ...this.callLeadMap, [callId]: this.selectedLead.lead_id };
+        }
+        const hasNonTerminal = this.timelineEvents.some(
+            e => e.type === 'ai_summary'
+                && (e.summary_status === 'queued' || e.summary_status === 'generating'),
+        );
+        if (!hasNonTerminal) {
+            this.timelineEvents = [
+                ...this.timelineEvents,
+                {
+                    id: `optimistic-ai-${callId}`,
+                    type: 'ai_summary',
+                    timestamp: new Date().toISOString(),
+                    agent_name: null,
+                    summary_status: 'queued',
+                } as TimelineEvent,
+            ];
+        }
+        this.startAiBackstop();
     }
 
     // ── Mobile ───────────────────────────────────────────────────────────────
 
     toggleMobileDrawer(): void {
         this.showMobileDrawer = !this.showMobileDrawer;
+    }
+
+    // ── AI-summary backstop ───────────────────────────────────────────────────
+
+    /** Start a 30s × 4 poller that silently reloads the timeline when the
+     *  AI processing pill is still showing — guards against a silent SSE failure. */
+    private startAiBackstop(): void {
+        this.stopAiBackstop();
+        this.backstopCount = 0;
+
+        this.visibilityHandler = () => {
+            if (document.visibilityState === 'visible'
+                && this.selectedLead
+                && (this.liveProcessingPhase || this.hasNonTerminalAiEntry())) {
+                this.loadTimeline(this.selectedLead.lead_id, { silent: true });
+            }
+        };
+        document.addEventListener('visibilitychange', this.visibilityHandler);
+
+        this.backstopSub = timer(this.BACKSTOP_INTERVAL_MS, this.BACKSTOP_INTERVAL_MS)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => {
+                this.backstopCount++;
+                if (this.backstopCount > this.BACKSTOP_MAX) {
+                    this.stopAiBackstop();
+                    return;
+                }
+                if (this.selectedLead && (this.liveProcessingPhase || this.hasNonTerminalAiEntry())) {
+                    this.loadTimeline(this.selectedLead.lead_id, { silent: true });
+                } else {
+                    this.stopAiBackstop();
+                }
+            });
+    }
+
+    private stopAiBackstop(): void {
+        this.backstopSub?.unsubscribe();
+        this.backstopSub = undefined;
+        if (this.visibilityHandler) {
+            document.removeEventListener('visibilitychange', this.visibilityHandler);
+            this.visibilityHandler = undefined;
+        }
+        this.backstopCount = 0;
+    }
+
+    private hasNonTerminalAiEntry(): boolean {
+        return this.timelineEvents.some(
+            ev => ev.type === 'ai_summary'
+                && (ev.summary_status === 'queued' || ev.summary_status === 'generating'),
+        );
     }
 
     // ── Private helpers ──────────────────────────────────────────────────────

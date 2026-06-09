@@ -43,6 +43,7 @@ def channel_name(org_id: str) -> str:
 class _Envelope(BaseModel):
     org_id: str
     emitted_at: str = Field(default_factory=_now_iso)
+    lead_id: Optional[str] = None
 
 
 class CallTranscriptionStarted(_Envelope):
@@ -63,7 +64,7 @@ class CallSummaryStarted(_Envelope):
 class CallSummaryCompleted(_Envelope):
     type: Literal["call.summary.completed"] = "call.summary.completed"
     call_id: str
-    summary_status: Literal["completed", "failed", "empty"]
+    summary_status: Literal["available", "empty", "failed", "skipped"]
 
 
 class InboundCallNotification(_Envelope):

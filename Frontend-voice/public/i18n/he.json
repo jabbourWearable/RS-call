@@ -649,7 +649,8 @@
   },
   "CALL_PROCESSING": {
     "TRANSCRIBING": "מתמלל שיחה…",
-    "SUMMARIZING": "מייצר סיכום AI…"
+    "SUMMARIZING": "מייצר סיכום AI…",
+    "MAY_TAKE_HINT": "זה עשוי לקחת כ-1–2 דקות"
   },
   "LOADING": {
     "LOADING": "טוען…",

@@ -646,7 +646,8 @@
   },
   "CALL_PROCESSING": {
     "TRANSCRIBING": "Transcribing call…",
-    "SUMMARIZING": "Generating AI summary…"
+    "SUMMARIZING": "Generating AI summary…",
+    "MAY_TAKE_HINT": "This may take about 1–2 minutes"
   },
   "LOADING": {
     "LOADING": "Loading…",

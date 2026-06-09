@@ -1,6 +1,6 @@
 # RS-call Development Guidelines
 
-Auto-generated from all feature plans. Last updated: 2026-06-05
+Auto-generated from all feature plans. Last updated: 2026-06-09
 
 > The section below ("Documentation — read this first") is **manually maintained** — keep it
 > when regenerating this file from feature plans. Everything from "Active Technologies" down is
@@ -69,6 +69,8 @@ documentation maintained by that automation — update them alongside code, neve
 - N/A — runtime state only (in-memory RxJS subjects in `RollService` and local component fields). No persistence, no DB change. (029-hangup-optimistic-ui)
 - Python 3.10+ (backend, async FastAPI), TypeScript ~5.8 strict (frontend, Angular 20 standalone) + FastAPI, SQLModel + SQLAlchemy async (asyncpg), Pydantic 2.x, Alembic; Groq API via existing `LLMClient`; existing Redis cache-aside helper (`app/core/cache.py`); **`httpx==0.28.1`** (already present) for the async govmap client; Angular 20, RxJS 7, `@ngx-translate/core`, TailwindCSS 4. **No new runtime dependencies.** (036-realestate-market-briefing)
 - PostgreSQL (system of record) + Redis (coordination + cache, already provisioned). **No new tables and no DDL.** `Organization.bus_type` stays a nullable string column; a data-only Alembic migration normalizes existing values to the canonical set. Comparable transactions are **transient** — fetched at briefing time and cached in Redis only; never persisted to PostgreSQL. (036-realestate-market-briefing)
+- Python 3.10+ (backend), TypeScript ~5.8 strict (frontend) + FastAPI, SQLModel + SQLAlchemy async (`asyncpg`), Pydantic 2.x, **arq** (Redis task queue — the established background-work mechanism, `app/worker.py`), `redis-py` async (`app/integrations/redis_client.py`), Groq via `LLMService`; Angular 20 standalone, RxJS 7, `@ngx-translate/core`, `@microsoft/fetch-event-source` (SSE client), TailwindCSS 4. **No new runtime dependencies.** (037-ai-summary-live-status)
+- PostgreSQL (system of record) + Redis (pub/sub for SSE on `org:{org_id}:call-events`, and cache-aside for the timeline). **No schema change, no new column, no Alembic migration** — `CallAnalysis` already carries `transcription_status`, `summary_status`, `created_at`, `updated_at`, `input_tokens`, `output_tokens`. (037-ai-summary-live-status)
 
 - (001-calls-tab-status-gate)
 
@@ -88,9 +90,9 @@ tests/
 : Follow standard conventions
 
 ## Recent Changes
+- 037-ai-summary-live-status: Added Python 3.10+ (backend), TypeScript ~5.8 strict (frontend) + FastAPI, SQLModel + SQLAlchemy async (`asyncpg`), Pydantic 2.x, **arq** (Redis task queue — the established background-work mechanism, `app/worker.py`), `redis-py` async (`app/integrations/redis_client.py`), Groq via `LLMService`; Angular 20 standalone, RxJS 7, `@ngx-translate/core`, `@microsoft/fetch-event-source` (SSE client), TailwindCSS 4. **No new runtime dependencies.**
 - 036-realestate-market-briefing: Added Python 3.10+ (backend, async FastAPI), TypeScript ~5.8 strict (frontend, Angular 20 standalone) + FastAPI, SQLModel + SQLAlchemy async (asyncpg), Pydantic 2.x, Alembic; Groq API via existing `LLMClient`; existing Redis cache-aside helper (`app/core/cache.py`); **`httpx==0.28.1`** (already present) for the async govmap client; Angular 20, RxJS 7, `@ngx-translate/core`, TailwindCSS 4. **No new runtime dependencies.**
 - 029-hangup-optimistic-ui: Added TypeScript ~5.8 (strict) + Angular 20 (standalone components), RxJS 7, `@ngx-translate/core`, `@twilio/voice-sdk` v2.18.x — all already present. **No new runtime dependencies.**
-- 028-instant-call-end: Added TypeScript ~5.8 (strict), Angular 20 (standalone components) + RxJS 7, `@twilio/voice-sdk` v2.18.x, `@ngx-translate/core` (all already present — no new runtime dependencies)
 
 
 <!-- MANUAL ADDITIONS START -->
@@ -99,5 +101,5 @@ tests/
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-`specs/036-realestate-market-briefing/plan.md`
+`specs/037-ai-summary-live-status/plan.md`
 <!-- SPECKIT END -->
