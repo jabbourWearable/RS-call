@@ -30,7 +30,7 @@ This is a multi-app monorepo. Folder names predate the **Voicely → Kolligent**
 RS-call/
 ├── Voice-transcript/   FastAPI backend — calls, transcription, AI summaries, CRM API   ← see backend.md
 ├── Frontend-voice/     Angular 20 web app — the CRM dashboard + in-browser softphone   ← see frontend.md
-├── Landing-page/       Angular 20 marketing/landing site (separate slim app)
+├── Landing-page/       Static HTML/CSS marketing/landing site (no build)
 ├── AWS/                Infrastructure notes/config
 ├── docs/               ← you are here (high-level documentation)
 ├── PRODUCT.md          Plain-English product overview

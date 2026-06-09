@@ -22,7 +22,8 @@ export default function () {
   check(res, {
     'status is 200': (r) => r.status === 200,
     'serves HTML': (r) => (r.headers['Content-Type'] || '').includes('text/html'),
-    'renders Angular app shell': (r) => r.body.includes('app-root'),
+    'renders Kolligent landing': (r) => r.body.includes('Kolligent'),
+    'has nav + signup hooks': (r) => r.body.includes('class="nav"') && r.body.includes('data-signup'),
     'body is non-trivial': (r) => r.body.length > 500,
   });
 

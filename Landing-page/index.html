@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kolligent — The AI calling platform that helps your reps close more deals</title>
+    <meta
+      name="description"
+      content="Kolligent is an AI-powered auto-dialer and CRM for sales teams. Automate outbound calls, prioritize your best leads, and get an AI summary after every call — so your team spends time selling, not dialing."
+    />
+    <meta property="og:title" content="Kolligent — The AI calling platform for sales teams" />
+    <meta
+      property="og:description"
+      content="More calls, smarter leads, zero wasted time. Kolligent dials, listens, summarizes, and organizes every conversation automatically."
+    />
+    <meta property="og:type" content="website" />
+
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+Hebrew:wght@400;600;800&family=Noto+Sans+Arabic:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      // Mark JS as available before first paint so reveal animations are
+      // gated behind `.js`; without JS, all content stays visible (English).
+      document.documentElement.className += " js";
+      // Apply the saved (or default Hebrew) language direction before the body
+      // paints, so the page never flashes the wrong layout direction. The text
+      // itself is swapped by the main script at the end of <body>.
+      (function () {
+        var lang = "he";
+        try {
+          var saved = localStorage.getItem("kolligent_lang");
+          if (saved === "he" || saved === "en" || saved === "ar") lang = saved;
+        } catch (e) {}
+        var dir = lang === "en" ? "ltr" : "rtl";
+        document.documentElement.lang = lang;
+        document.documentElement.dir = dir;
+      })();
+    </script>
+  </head>
+  <body>
+    <!-- Inline Kolligent logo sprite (live <text> renders in Inter; <use>d in nav/menu/footer) -->
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <linearGradient id="kg" gradientUnits="userSpaceOnUse" x1="12" y1="102" x2="128" y2="16">
+          <stop offset="0" stop-color="#605DFF" /><stop offset="0.55" stop-color="#7A45EF" /><stop offset="1" stop-color="#9135E8" />
+        </linearGradient>
+        <symbol id="kolligent-logo" viewBox="0 0 178 38">
+          <g transform="translate(1.5 -0.8) scale(0.333)">
+            <path d="M 14 98 C 22 98 24 62 32 62 S 42 94 48 94 S 58 54 64 54 S 78 86 82 82 S 106 40 116 30" fill="none" stroke="url(#kg)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M 131.6 14.4 L 124.5 44.1 L 101.9 21.5 Z" fill="url(#kg)" />
+          </g>
+          <!-- The wordmark is Latin: force LTR + start anchor INLINE on the <text>
+               so it survives the <use> clone and never inherits the page's RTL
+               direction (otherwise it anchors right and clips to "igent"). -->
+          <text x="52" y="27" text-anchor="start" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" letter-spacing="-0.9" fill="#16183a" style="direction: ltr; unicode-bidi: isolate">Kolligent</text>
+        </symbol>
+      </defs>
+    </svg>
+
+    <!-- ============================ TOP NAV ============================ -->
+    <header class="nav">
+      <div class="container nav__inner">
+        <a class="brand" href="#top" aria-label="Kolligent home">
+          <svg class="brand__logo" viewBox="0 0 178 38" role="img" aria-label="Kolligent"><use href="#kolligent-logo" /></svg>
+        </a>
+
+        <nav class="nav__links" aria-label="Primary">
+          <a href="#features" data-he="תכונות" data-ar="المميزات">Features</a>
+          <a href="#how" data-he="איך זה עובד" data-ar="كيف يعمل">How it works</a>
+          <a href="#industries" data-he="למי זה מתאים" data-ar="لمن هو مناسب">Who it's for</a>
+          <a href="#faq" data-he="שאלות נפוצות" data-ar="الأسئلة الشائعة">FAQ</a>
+        </nav>
+
+        <div class="nav__actions">
+          <!-- Language switcher — dropdown with flags (mirrors Landing-page LangService) -->
+          <div class="lang" id="langSwitch">
+            <button class="lang__btn" id="langBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Switch language">
+              <span class="lang__flag" id="langFlag">🇮🇱</span>
+              <span class="lang__label" id="langLabel">עברית</span>
+              <svg class="lang__chev" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </button>
+            <ul class="lang__menu" id="langMenu" role="listbox" hidden>
+              <li><button class="lang__opt" type="button" role="option" data-lang="he"><span class="lang__flag">🇮🇱</span><span>עברית</span></button></li>
+              <li><button class="lang__opt" type="button" role="option" data-lang="en"><span class="lang__flag">🇺🇸</span><span>English</span></button></li>
+              <li><button class="lang__opt" type="button" role="option" data-lang="ar"><span class="lang__flag">🇸🇦</span><span>العربية</span></button></li>
+            </ul>
+          </div>
+          <a class="btn btn--secondary btn--ghost" href="https://app.kolligent.com" data-he="התחברות" data-ar="تسجيل الدخول">Login</a>
+          <button class="btn btn--primary" type="button" data-signup data-he="התחל בחינם" data-ar="ابدأ مجاناً">Start for free</button>
+          <button class="nav__toggle" id="navToggle" aria-label="Open menu" aria-expanded="false">☰</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- mobile overlay -->
+    <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+      <div class="container mobile-menu__head">
+        <a class="brand" href="#top"><svg class="brand__logo" viewBox="0 0 178 38" role="img" aria-label="Kolligent"><use href="#kolligent-logo" /></svg></a>
+        <button class="nav__toggle" id="navClose" aria-label="Close menu">✕</button>
+      </div>
+      <div class="container mobile-menu__links">
+        <a href="#features" data-close data-he="תכונות" data-ar="المميزات">Features</a>
+        <a href="#how" data-close data-he="איך זה עובד" data-ar="كيف يعمل">How it works</a>
+        <a href="#industries" data-close data-he="למי זה מתאים" data-ar="لمن هو مناسب">Who it's for</a>
+        <a href="#faq" data-close data-he="שאלות נפוצות" data-ar="الأسئلة الشائعة">FAQ</a>
+      </div>
+      <div class="container mobile-menu__actions">
+        <a class="btn btn--secondary btn--block" href="https://app.kolligent.com" data-he="התחברות" data-ar="تسجيل الدخول">Login</a>
+        <button class="btn btn--primary btn--block" type="button" data-signup data-he="התחל בחינם" data-ar="ابدأ مجاناً">Start for free</button>
+      </div>
+    </div>
+
+    <main id="top">
+      <!-- ============================ HERO ============================ -->
+      <section class="hero">
+        <span class="orb orb--hero" aria-hidden="true"></span>
+        <div class="container hero__grid">
+          <div class="hero__copy">
+            <span class="eyebrow hero__eyebrow" data-he="לסוכנויות · נדל״ן · כל צוות מכירות" data-ar="للوكالات · العقارات · كل فريق مبيعات">For agencies · real estate · every sales team</span>
+            <h1 class="display-xl hero__title" data-he="מערכת החיוג ב-AI שעוזרת לנציגים שלך <em>לסגור יותר עסקאות</em>" data-ar="نظام الاتصال بالذكاء الاصطناعي الذي يساعد ممثليك على <em>إتمام المزيد من الصفقات</em>">
+              The AI calling system that helps your reps <em>close more deals</em>
+            </h1>
+            <p class="body-lg hero__lead" data-he="קוליגנט היא מערכת חיוג אוטומטי מהדור הבא מבוססת AI. מאיצה שיחות יוצאות, מתעדפת לידים חמים ומייצרת סיכום AI לכל שיחה — כדי שהצוות שלך יתמקד במכירות, לא בחיוג." data-ar="كوليجنت نظام اتصال تلقائي من الجيل القادم مدعوم بالذكاء الاصطناعي. يسرّع المكالمات الصادرة، ويحدد أولوية العملاء المحتملين، ويُنشئ ملخصاً ذكياً لكل مكالمة — حتى يركّز فريقك على البيع لا على الاتصال.">
+              Kolligent is a next-generation AI auto-dialer. Automate your outbound calls, prioritize
+              your best leads, and get an AI summary after every conversation — so your team spends
+              time selling, not dialing.
+            </p>
+            <div class="hero__cta">
+              <button class="btn btn--primary" type="button" data-signup data-he="התחל בחינם" data-ar="ابدأ مجاناً">Start for free</button>
+              <button class="btn btn--secondary" type="button" data-signup data-he="דברו איתנו" data-ar="تواصل مع المبيعات">Contact sales</button>
+            </div>
+            <p class="caption hero__trust" data-he="התחלה בחינם · ללא כרטיס אשראי · מוכן לעבודה תוך יום" data-ar="ابدأ مجاناً · بدون بطاقة ائتمان · جاهز خلال يوم">Free to start · No credit card · Up and running in a day</p>
+          </div>
+
+          <!-- product UI mock: AI call summary -->
+          <div class="hero__visual reveal">
+            <div class="mock">
+              <div class="summary-card" role="img" aria-label="Example AI-generated call summary">
+                <div class="summary-card__head">
+                  <span class="summary-card__avatar" data-he="דל" data-ar="دل">DL</span>
+                  <span class="summary-card__who">
+                    <span class="summary-card__name" data-he="דנה לוי" data-ar="دانة ليفي">Dana Levi</span>
+                    <span class="summary-card__meta" data-he="שיחת מכירה · היום 14:32 · 4:12 דק׳" data-ar="مكالمة مبيعات · اليوم 14:32 · 4:12 دقيقة">Sales call · Today 14:32 · 4:12 min</span>
+                  </span>
+                  <span class="summary-card__pill" data-he="סיכום AI" data-ar="ملخص AI">AI summary</span>
+                </div>
+
+                <div class="summary-block">
+                  <div class="summary-block__label" data-he="נקודות עיקריות" data-ar="النقاط الرئيسية">Key points</div>
+                  <ul class="summary-list">
+                    <li data-he="מעוניינת בחבילת Pro לצוות של 8 נציגים" data-ar="مهتمة بخطة Pro لفريق من 8 ممثلين">Interested in the Pro plan for an 8-rep team</li>
+                    <li data-he="תקציב משוער של ₪2,000 לחודש" data-ar="ميزانية تقديرية 2,000₪ شهرياً">Estimated budget of ₪2,000 / month</li>
+                    <li data-he="ביקשה הדגמה בשבוע הבא" data-ar="طلبت عرضاً توضيحياً الأسبوع المقبل">Requested a demo next week</li>
+                  </ul>
+                </div>
+
+                <div class="summary-block">
+                  <div class="summary-block__label" data-he="פעולות נדרשות" data-ar="الإجراءات المطلوبة">Action items</div>
+                  <ul class="summary-list summary-list--check">
+                    <li data-he="לשלוח הצעת מחיר מותאמת" data-ar="إرسال عرض سعر مخصص">Send a tailored price quote</li>
+                    <li data-he="לקבוע פגישת הדגמה" data-ar="تحديد موعد عرض توضيحي">Schedule a demo meeting</li>
+                  </ul>
+                </div>
+
+                <div class="summary-block">
+                  <div class="summary-block__label" data-he="סנטימנט" data-ar="المشاعر">Sentiment</div>
+                  <span class="summary-sentiment"><span class="dot"></span> <span data-he="חיובי" data-ar="إيجابي">Positive</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ MARQUEE ============================ -->
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee__track">
+          <span data-he="לסוכנויות, נדל״ן וצוותי מכירות" data-ar="للوكالات والعقارات وفرق المبيعات">For agencies, real estate &amp; sales teams</span><span data-he="AI שנבנה לעברית" data-ar="ذكاء اصطناعي يتقن لغتك">AI built for Hebrew</span
+          ><span data-he="ללא ציוד, הכול בענן" data-ar="بدون أجهزة، كل شيء سحابي">No hardware, all cloud</span><span data-he="עולים לאוויר תוך יום" data-ar="جاهز خلال يوم">Live within a day</span><span data-he="ללא התחייבות" data-ar="بدون التزام">No commitment</span
+          ><span data-he="פי 3 יותר שיחות לנציג" data-ar="3 أضعاف المكالمات لكل ممثل">3× more calls per agent</span><span data-he="סיכום AI אחרי כל שיחה" data-ar="ملخص AI بعد كل مكالمة">AI summary after every call</span
+          ><!-- duplicate for seamless loop --><span data-he="לסוכנויות, נדל״ן וצוותי מכירות" data-ar="للوكالات والعقارات وفرق المبيعات">For agencies, real estate &amp; sales teams</span
+          ><span data-he="AI שנבנה לעברית" data-ar="ذكاء اصطناعي يتقن لغتك">AI built for Hebrew</span><span data-he="ללא ציוד, הכול בענן" data-ar="بدون أجهزة، كل شيء سحابي">No hardware, all cloud</span><span data-he="עולים לאוויר תוך יום" data-ar="جاهز خلال يوم">Live within a day</span
+          ><span data-he="ללא התחייבות" data-ar="بدون التزام">No commitment</span><span data-he="פי 3 יותר שיחות לנציג" data-ar="3 أضعاف المكالمات لكل ممثل">3× more calls per agent</span
+          ><span data-he="סיכום AI אחרי כל שיחה" data-ar="ملخص AI بعد كل مكالمة">AI summary after every call</span>
+        </div>
+      </div>
+
+      <!-- ======================= KEY FEATURES (white) ======================= -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow" data-he="תכונות מרכזיות" data-ar="المميزات الرئيسية">Key features</span>
+            <h2 class="display-lg" data-he="כל מה שצוות המכירות שלך צריך כדי לחייג חכם ולמכור מהר יותר" data-ar="كل ما يحتاجه فريق المبيعات لديك للاتصال بذكاء والبيع بسرعة أكبر">Everything your sales team needs to call smarter and sell faster.</h2>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-tile reveal">
+              <span class="feature-tile__icon" aria-hidden="true">📞</span>
+              <h3 class="card-title" data-he="חייגן אוטומטי חכם" data-ar="نظام اتصال تلقائي ذكي">Smart auto-dialer</h3>
+              <p class="body-sm" data-he="פי 3 יותר שיחות לנציג. החייגן האוטומטי מבטל זמן מת בין שיחות ומחבר את הנציג רק כשליד עונה בפועל." data-ar="أجرِ 3 أضعاف المكالمات لكل ممثل. يُلغي نظام الاتصال التلقائي وقت الانتظار بين المكالمات ويوصّل ممثليك فقط عندما يرد العميل فعلاً.">
+                Make 3× more calls per agent. Our auto-dialer eliminates idle time between calls and
+                connects your reps only when a lead actually answers.
+              </p>
+              <span class="feature-tile__index" data-he="01 / חיוג" data-ar="01 / اتصال">01 / Dial</span>
+            </article>
+
+            <article class="feature-tile reveal">
+              <span class="feature-tile__icon" aria-hidden="true">✨</span>
+              <h3 class="card-title" data-he="סיכומי שיחה מבוססי AI" data-ar="ملخصات مكالمات بالذكاء الاصطناعي">AI call summaries</h3>
+              <p class="body-sm" data-he="כל שיחה מסתיימת בסיכום אוטומטי: נקודות מרכזיות, פעולות נדרשות וניתוח סנטימנט — בלי שהנציג יכתוב מילה." data-ar="تنتهي كل مكالمة بملخص تلقائي مُنشأ بالذكاء الاصطناعي — النقاط الرئيسية والخطوات التالية والمشاعر — حتى لا يضيع شيء.">
+                Every call ends with an automatic AI-generated summary — key points, next steps, and
+                sentiment — so nothing falls through the cracks.
+              </p>
+              <span class="feature-tile__index" data-he="02 / תיעוד" data-ar="02 / توثيق">02 / Capture</span>
+            </article>
+
+            <article class="feature-tile reveal">
+              <span class="feature-tile__icon" aria-hidden="true">🎯</span>
+              <h3 class="card-title" data-he="ניהול קמפיינים" data-ar="إدارة الحملات">Campaign management</h3>
+              <p class="body-sm" data-he="הפעל קמפיין חיוג ממוקד תוך דקות. הקצה נציגים, קבע לוחות זמנים ועקוב אחר ביצועים בזמן אמת מלוח בקרה אחד." data-ar="أطلق حملات اتصال مستهدفة في دقائق. عيّن الممثلين، وحدد الجداول، وتابع الأداء في الوقت الفعلي من لوحة تحكم واحدة.">
+                Launch targeted calling campaigns in minutes. Assign agents, set schedules, and track
+                performance in real time from one dashboard.
+              </p>
+              <span class="feature-tile__index" data-he="03 / הפעלה" data-ar="03 / تشغيل">03 / Run</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== LIME BLOCK: no lead left behind ===================== -->
+      <section class="section--tight">
+        <div class="container">
+          <div class="block reveal">
+            <span class="orb orb--a" aria-hidden="true"></span>
+            <span class="eyebrow block__eyebrow" data-he="אף ליד לא הולך לאיבוד" data-ar="لا يضيع أي عميل محتمل">No lead left behind</span>
+            <div class="poster">
+              <div>
+                <h2 class="display-lg" data-he="נבנה לצוותי מכירות שמכוונים לתוצאות" data-ar="مبني لفرق المبيعات الجادة في تحقيق النتائج.">Built for sales teams that mean business.</h2>
+                <p class="body" style="margin-top: 16px; max-width: 34ch" data-he="קוליגנט שומרת כל שיחה, כל איש קשר וכל מעקב במקום אחד נקי — כך שלידים חמים אף פעם לא מתקררים." data-ar="يحتفظ كوليجنت بكل محادثة وكل جهة اتصال وكل متابعة في مكان واحد منظم — حتى لا يبرد أي عميل محتمل.">
+                  Kolligent keeps every conversation, every contact, and every follow-up in one clean
+                  place — so warm leads never go cold.
+                </p>
+              </div>
+
+              <div class="poster__points">
+                <div class="point">
+                  <div class="point__title" data-he="תעדוף לידים חכם" data-ar="تحديد أولويات العملاء بذكاء">Lead prioritization</div>
+                  <p class="point__desc" data-he="האלגוריתם החכם של קוליגנט מציף לפני הנציג את הלידים החמים ביותר, כך שכל שיחה מתבצעת בזמן הנכון." data-ar="تُظهر خوارزمية كوليجنت الذكية أكثر العملاء المحتملين سخونة أولاً، حتى تتصل في الوقت المثالي دائماً.">
+                    A smart algorithm surfaces the hottest leads first, so your reps always call at the
+                    right moment.
+                  </p>
+                </div>
+                <div class="point">
+                  <div class="point__title" data-he="ניטור שיחות בזמן אמת" data-ar="مراقبة المكالمات الحية">Live call monitoring</div>
+                  <p class="point__desc" data-he="האזן, לחש הנחיות, או הצטרף לשיחה חיה — מנהלים מקבלים נראות מלאה ובקרה מיידית על כל הצוות." data-ar="استمع، أو اهمس بالتوجيهات، أو انضم إلى أي مكالمة حية — رؤية كاملة وإشراف فوري للمدراء.">
+                    Listen in, whisper coaching, or barge into any live call — full visibility and
+                    instant oversight for managers.
+                  </p>
+                </div>
+                <div class="point">
+                  <div class="point__title" data-he="תזכורות מעקב אוטומטיות" data-ar="متابعات تلقائية">Automatic follow-ups</div>
+                  <p class="point__desc" data-he="לא לפספס אף מעקב. הגדר חוקי תזכורות וחזרות כדי שכל ליד יקבל את הטיפול שמגיע לו." data-ar="حدد قواعد التذكير والمتابعة لضمان حصول كل عميل على الاهتمام الذي يستحقه. لا تفوّت أي متابعة.">
+                    Set reminders and recall rules so every lead gets the attention it deserves. Never
+                    miss a follow-up.
+                  </p>
+                </div>
+                <div class="point">
+                  <div class="point__title" data-he="אינטגרציה חלקה" data-ar="تكامل سلس">Seamless integrations</div>
+                  <p class="point__desc" data-he="חבר את קוליגנט ל-WhatsApp, Make, Zapier ועוד — ללא קוד וללא ציוד פיזי. אינטגרציות CRM ישירות בקרוב." data-ar="اربط كوليجنت بواتساب، وMake، وZapier والمزيد — بدون كود وبدون أجهزة. تكاملات CRM المباشرة قريباً.">
+                    Connect to WhatsApp, Make, Zapier, and more — no code, no hardware. Native CRM
+                    integrations coming soon.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== NAVY BLOCK: how it works ===================== -->
+      <section class="section--tight" id="how">
+        <div class="container">
+          <div class="block block--deep reveal">
+            <span class="orb orb--b" aria-hidden="true"></span>
+            <span class="eyebrow block__eyebrow" data-he="איך זה עובד" data-ar="كيف يعمل">How it works</span>
+            <h2 class="display-lg" style="max-width: 20ch" data-he="מחייגת, מקשיבה, מסכמת ומסדרת — אוטומטית." data-ar="يتصل، ويستمع، ويلخّص، وينظّم — تلقائياً.">
+              It dials, listens, summarizes, and organizes — automatically.
+            </h2>
+
+            <div class="steps">
+              <div class="step">
+                <div class="step__num">1</div>
+                <div class="step__title" data-he="מחייגת בשבילך" data-ar="يتصل نيابةً عنك">It dials for you</div>
+                <p class="step__desc" data-he="קוליגנט מחייגת לאורך רשימת הלידים, כך שהצוות שלך תמיד בשיחה חיה במקום לחכות." data-ar="يتصل كوليجنت عبر قائمة عملائك المحتملين، حتى يكون فريقك دائماً في مكالمة حية بدلاً من الانتظار.">
+                  Kolligent calls through your lead list, so your team is always on a live conversation
+                  instead of waiting.
+                </p>
+              </div>
+              <div class="step">
+                <div class="step__num">2</div>
+                <div class="step__title" data-he="כותבת הכול" data-ar="يكتب كل شيء">It writes it down</div>
+                <p class="step__desc" data-he="כל שיחה מתומללת והופכת לטקסט, כך ששום דבר בשיחה לא הולך לאיבוד." data-ar="تُفرّغ كل مكالمة وتتحول إلى نص، حتى لا يضيع شيء من المحادثة.">
+                  Every call is transcribed and turned into text, so nothing in the conversation is
+                  lost.
+                </p>
+              </div>
+              <div class="step">
+                <div class="step__num">3</div>
+                <div class="step__title" data-he="מסכמת" data-ar="يلخّص">It summarizes</div>
+                <p class="step__desc" data-he="ברגע שהשיחה מסתיימת, ה-AI מפיק סיכום קצר: מה הלקוח רוצה ומה השלב הבא." data-ar="بمجرد انتهاء المكالمة، يُنتج الذكاء الاصطناعي ملخصاً قصيراً: ما يريده العميل وما هي الخطوة التالية.">
+                  The moment a call ends, AI produces a short summary: what the customer wants and what
+                  comes next.
+                </p>
+              </div>
+              <div class="step">
+                <div class="step__num">4</div>
+                <div class="step__title" data-he="מסדרת" data-ar="ينظّم">It organizes</div>
+                <p class="step__desc" data-he="כל ליד, איש קשר, שיחה וקמפיין חי בלוח בקרה אחד נקי. כל ההיסטוריה, במרחק קליק." data-ar="كل عميل محتمل وجهة اتصال ومكالمة وحملة في لوحة تحكم واحدة منظمة. كل السجل على بُعد نقرة.">
+                  Every lead, contact, call, and campaign lives in one clean dashboard. Full history,
+                  one click away.
+                </p>
+              </div>
+              <div class="step">
+                <div class="step__num">5</div>
+                <div class="step__title" data-he="מריצה קמפיינים" data-ar="يدير الحملات">It runs campaigns</div>
+                <p class="step__desc" data-he="הפעל קמפייני חיוג לרשימה שלמה של אנשי קשר ועקוב אחר ההתקדמות בזמן אמת." data-ar="أطلق حملات اتصال لقائمة كاملة من جهات الاتصال وتابع التقدم في الوقت الفعلي.">
+                  Launch calling campaigns to a whole list of contacts and track progress in real
+                  time.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== INDUSTRIES: who it's for ===================== -->
+      <section class="section" id="industries">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow" data-he="למי זה מתאים" data-ar="لمن هو مناسب">Who it's for</span>
+            <h2 class="display-lg" data-he="נבנה לכל צוות שמוכר בטלפון." data-ar="مبني لكل فريق يبيع عبر الهاتف.">Built for every team that sells on the phone.</h2>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-tile reveal">
+              <span class="feature-tile__icon" aria-hidden="true">🏢</span>
+              <h3 class="card-title" data-he="סוכנויות" data-ar="الوكالات">Agencies</h3>
+              <p class="body-sm" data-he="מנהלים קמפיינים יוצאים עבור כמה לקוחות? נהל לקוחות, נציגים וקמפיינים ממקום אחד — עם נראות מלאה על כל חשבון." data-ar="تدير حملات صادرة لعدة عملاء؟ أدِر العملاء والممثلين والحملات من مكان واحد — مع رؤية كاملة لكل حساب.">
+                Running outbound campaigns for multiple clients? Manage clients, agents, and campaigns
+                from one place — with full visibility across every account.
+              </p>
+              <span class="feature-tile__index" data-he="01 / סוכנויות" data-ar="01 / الوكالات">01 / Agencies</span>
+            </article>
+
+            <article class="feature-tile reveal">
+              <span class="feature-tile__icon" aria-hidden="true">🏠</span>
+              <h3 class="card-title" data-he="נדל״ן" data-ar="العقارات">Real estate</h3>
+              <p class="body-sm" data-he="סוכנים ומשרדי תיווך מקבלים תוספת ייחודית: תדריכי שוק ועסקאות דומות שמוצפות על כל ליד — מוכנים עוד לפני השיחה." data-ar="يحصل الوكلاء ومكاتب التسويق على ميزة فريدة: تدريبات سوق حية وصفقات مشابهة تظهر مع كل عميل — جاهزة قبل أن تبدأ المكالمة.">
+                Agents and brokerages get a unique extra: live market briefings and comparable sales
+                surfaced on every lead — ready before the call even starts.
+              </p>
+              <a class="feature-tile__index" href="#realestate" data-he="02 / נדל״ן · ראה עוד ←" data-ar="02 / العقارات · اقرأ المزيد ←">02 / Real estate · see more →</a>
+            </article>
+
+            <article class="feature-tile reveal">
+              <span class="feature-tile__icon" aria-hidden="true">📈</span>
+              <h3 class="card-title" data-he="כל צוות מכירות" data-ar="أي فريق مبيعات">Any sales team</h3>
+              <p class="body-sm" data-he="ביטוח, פיננסים, טלקום, SaaS — כל צוות שחי על הטלפון מקבל את אותו חייגן, סיכומי AI וניהול קמפיינים. ללא ציוד, מוכן תוך יום." data-ar="التأمين، المالية، الاتصالات، SaaS — كل فريق يعيش على الهاتف يحصل على نفس نظام الاتصال وملخصات الذكاء الاصطناعي والحملات. بدون أجهزة، جاهز خلال يوم.">
+                Insurance, finance, telecom, SaaS — any team that lives on the phone gets the same
+                dialer, AI summaries, and campaigns. No hardware, live in a day.
+              </p>
+              <span class="feature-tile__index" data-he="03 / צוותי מכירות" data-ar="03 / فرق المبيعات">03 / Sales teams</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== CORAL BLOCK: real estate ===================== -->
+      <section class="section--tight" id="realestate">
+        <div class="container">
+          <div class="block reveal">
+            <span class="orb orb--a" aria-hidden="true"></span>
+            <span class="eyebrow block__eyebrow" data-he="יתרון נוסף לנדל״ן" data-ar="ميزة إضافية للعقارات">An extra edge for real estate</span>
+            <div class="split">
+              <div>
+                <h2 class="display-lg" data-he="תדריך שוק, בדיוק כשזה חשוב." data-ar="تدريبات سوقية، في الوقت المناسب تماماً.">Market briefings, right when it matters.</h2>
+                <p class="body" style="margin-top: 16px; max-width: 40ch" data-he="לאנשי נדל״ן, קוליגנט מציפה נתוני שוק ונכס רלוונטיים לצד כל ליד — כך שהסוכן מוכן עוד לפני שהלקוח מרים טלפון." data-ar="للعاملين في العقارات، يُظهر كوليجنت بيانات السوق والعقار ذات الصلة بجانب كل عميل — حتى يكون الوكيل مستعداً قبل أن يرفع العميل السماعة.">
+                  For property professionals, Kolligent surfaces relevant market and property data
+                  alongside every lead — so the agent is prepared before the customer even picks up.
+                </p>
+                <div style="margin-top: 28px">
+                  <a class="link-text" href="https://app.kolligent.com" data-he="ראה את זה בלוח הבקרה ←" data-ar="شاهدها في لوحة التحكم ←">See it in your dashboard →</a>
+                </div>
+              </div>
+
+              <!-- briefing mock -->
+              <div class="briefing-card reveal" role="img" aria-label="Example real-estate market briefing">
+                <div class="briefing-card__head" data-he="תדריך שוק · דירת 3 חד׳ · תל אביב" data-ar="تدريب سوقي · شقة 3 غرف · تل أبيب">Market briefing · 3-room apt · Tel Aviv</div>
+                <div class="briefing-row">
+                  <span class="k" data-he="מחיר מבוקש ממוצע" data-ar="متوسط السعر المطلوب">Avg. asking price</span><span class="v">₪3.4M</span>
+                </div>
+                <div class="briefing-row">
+                  <span class="k" data-he="עסקה דומה אחרונה" data-ar="صفقة مشابهة حديثة">Recent comparable sale</span><span class="v">₪3.21M</span>
+                </div>
+                <div class="briefing-row">
+                  <span class="k" data-he="מחיר למ״ר" data-ar="السعر / م²">Price / m²</span><span class="v">₪41,500</span>
+                </div>
+                <div class="briefing-row">
+                  <span class="k" data-he="ימים בשוק (חציון)" data-ar="أيام في السوق (الوسيط)">Days on market (median)</span><span class="v">38</span>
+                </div>
+                <div class="briefing-row">
+                  <span class="k" data-he="מגמה (90 יום)" data-ar="الاتجاه (90 يوماً)">Trend (90 days)</span><span class="v up">▲ 2.1%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== TRUST STRIP (white) ===================== -->
+      <section class="section">
+        <div class="container">
+          <div class="section-head">
+            <span class="eyebrow" data-he="למה צוותים עוברים" data-ar="لماذا تتحول الفرق">Why teams switch</span>
+            <h2 class="display-lg" data-he="פחות חיוג והקלדה. יותר סגירת עסקאות." data-ar="وقت أقل في الاتصال والكتابة. وقت أكثر لإتمام الصفقات.">Less time dialing and typing. More time closing.</h2>
+          </div>
+          <div class="trust-grid">
+            <div class="trust-cell">
+              <div class="trust-cell__title" data-he="AI שנבנה לעברית" data-ar="ذكاء اصطناعي يتقن لغتك">AI built for Hebrew</div>
+              <p class="trust-cell__desc" data-he="תמלול וסיכומי שיחה שנבנו לעברית — לא תרגום מכונה." data-ar="تفريغ وملخصات للمكالمات بالعربية والعبرية — وليست ترجمة آلية.">Transcription and summaries built for Hebrew — not machine-translated.</p>
+            </div>
+            <div class="trust-cell">
+              <div class="trust-cell__title" data-he="ללא ציוד, הכול בענן" data-ar="بدون أجهزة، كل شيء سحابي">No hardware, all cloud</div>
+              <p class="trust-cell__desc" data-he="עובד מכל דפדפן. ללא טלפון שולחני, ללא IP ייעודי, ללא התקנות IT." data-ar="يعمل من أي متصفح. بدون هاتف مكتبي، بدون IP مخصص، بدون إعداد IT.">Works in any browser. No desk phone, no dedicated IP, no IT setup.</p>
+            </div>
+            <div class="trust-cell">
+              <div class="trust-cell__title" data-he="עולים לאוויר תוך יום" data-ar="جاهز خلال يوم">Live within a day</div>
+              <p class="trust-cell__desc" data-he="הקמה, קמפיינים ונציגים מוכנים תוך יום עסקים אחד." data-ar="الإعداد والحملات والممثلون جاهزون خلال يوم عمل واحد.">Onboarding, campaigns, and agents ready in one business day.</p>
+            </div>
+            <div class="trust-cell">
+              <div class="trust-cell__title" data-he="ללא התחייבות" data-ar="بدون التزام">No commitment</div>
+              <p class="trust-cell__desc" data-he="מתחילים בחינם. אפשר לבטל בכל עת, ללא קנסות." data-ar="ابدأ مجاناً. ألغِ في أي وقت دون غرامات.">Free to start. Cancel anytime, no penalties.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== FAQ (lime block) ===================== -->
+      <section class="section--tight" id="faq">
+        <div class="container">
+          <div class="block reveal">
+            <span class="orb orb--b" aria-hidden="true"></span>
+            <div class="faq">
+              <div>
+                <span class="eyebrow block__eyebrow" data-he="שאלות נפוצות" data-ar="الأسئلة الشائعة">FAQ</span>
+                <h2 class="display-lg" data-he="יש שאלות? יש לנו תשובות." data-ar="لديك أسئلة؟ لدينا إجابات.">Got questions? We've got answers.</h2>
+              </div>
+              <div class="faq__list">
+                <details class="faq__item" open>
+                  <summary data-he="איך עובד החייגן האוטומטי?" data-ar="كيف يعمل الاتصال التلقائي؟">How does the auto-dialer work?</summary>
+                  <p class="faq__answer" data-he="קוליגנט מחייגת לידים אוטומטית ומחברת את הנציג רק כשאדם אמיתי עונה. שיחות ללא מענה, תא קולי ותפוס — מדולגות. כך הנציג מקבל זמן דיבור מקסימלי." data-ar="يتصل كوليجنت بالعملاء تلقائياً ويوصّل ممثلك فقط عند إجابة شخص حقيقي. المكالمات غير المُجاب عليها والبريد الصوتي والمشغول — يتم تخطيها — لتعظيم وقت الحديث.">
+                    Kolligent dials leads automatically and connects your rep only when a live person
+                    answers. Busy signals, voicemails, and unanswered calls are skipped — maximizing
+                    talk time.
+                  </p>
+                </details>
+                <details class="faq__item">
+                  <summary data-he="מה זה סיכום AI?" data-ar="ما هي ملخصات المكالمات بالذكاء الاصطناعي؟">What are AI call summaries?</summary>
+                  <p class="faq__answer" data-he="לאחר כל שיחה, ה-AI של קוליגנט מייצר סיכום מובנה עם נקודות מרכזיות, משימות להמשך וניתוח סנטימנט — וחוסך לנציגים שעות של כתיבת נוטס." data-ar="بعد كل مكالمة، يُنشئ ذكاء كوليجنت ملخصاً منظماً بالنقاط الرئيسية والإجراءات المطلوبة وتحليل المشاعر — موفّراً على ممثليك ساعات من تدوين الملاحظات يدوياً.">
+                    After each call, Kolligent's AI generates a structured summary with key points,
+                    action items, and sentiment analysis — saving your reps hours of manual
+                    note-taking.
+                  </p>
+                </details>
+                <details class="faq__item">
+                  <summary data-he="האם נדרש ציוד מיוחד או IP ייעודי?" data-ar="هل أحتاج إلى أجهزة خاصة أو IP مخصص؟">Do I need special hardware or a dedicated IP?</summary>
+                  <p class="faq__answer" data-he="לא. קוליגנט פועלת לחלוטין בענן. הנציגים עובדים מכל מקום דרך הדפדפן — ללא טלפון פיזי, ללא IP ייעודי, ללא הגדרות IT מורכבות." data-ar="لا. يعمل كوليجنت بالكامل على السحابة. يمكن لممثليك العمل من أي مكان عبر المتصفح — بدون هاتف فعلي، بدون IP مخصص، بدون إعداد IT.">
+                    No. Kolligent runs entirely in the cloud. Your agents can work from anywhere using
+                    a browser — no physical phone, no dedicated IP, no IT setup required.
+                  </p>
+                </details>
+                <details class="faq__item">
+                  <summary data-he="כמה זמן לוקח להתחיל?" data-ar="كم يستغرق فريقي للبدء؟">How quickly can my team get started?</summary>
+                  <p class="faq__answer" data-he="רוב הצוותים פועלים במלוא הכוח תוך יום עסקים אחד. צוות ה-Onboarding שלנו ילווה אותך בהגדרה, יצירת קמפיינים והכשרת הנציגים." data-ar="تعمل معظم الفرق بكامل طاقتها خلال يوم عمل واحد. يرشدك فريق الإعداد لدينا خلال التثبيت وإنشاء الحملات وتدريب الممثلين.">
+                    Most teams are up and running within a single business day. Our onboarding team
+                    guides you through setup, campaign creation, and agent training.
+                  </p>
+                </details>
+                <details class="faq__item">
+                  <summary data-he="באיזו שפה עובד ה-AI?" data-ar="بأي لغة يعمل الذكاء الاصطناعي؟">What language does the AI work in?</summary>
+                  <p class="faq__answer" data-he="ה-AI של קוליגנט עובד בכל שפה שתרצה — עברית, ערבית, אנגלית ועוד. הסיכומים מופקים בשפת השיחה." data-ar="يعمل ذكاء كوليجنت بأي لغة تختارها — العربية والعبرية والإنجليزية والمزيد. تُنشأ الملخصات بلغة المكالمة.">
+                    Kolligent's AI works in any language you choose — Hebrew, Arabic, English, and
+                    more. Summaries are generated in the language of the call.
+                  </p>
+                </details>
+                <details class="faq__item">
+                  <summary data-he="האם יש מסלול חינמי? אפשר לבטל בכל עת?" data-ar="هل هناك خطة مجانية؟ هل يمكنني الإلغاء في أي وقت؟">Is there a free tier? Can I cancel anytime?</summary>
+                  <p class="faq__answer" data-he="כן — יש מסלול חינמי כדי שתוכל לנסות את הפלטפורמה לפני התחייבות. ללא התחייבות מינימלית, ואפשר לבטל בכל עת ללא קנסות." data-ar="نعم — هناك خطة مجانية لتجربة المنصة قبل الالتزام. لا حد أدنى للالتزام، ويمكنك الإلغاء في أي وقت دون غرامات.">
+                    Yes — there's a free tier so you can try the platform before committing. No minimum
+                    commitment, and you can cancel at any time with no penalties.
+                  </p>
+                </details>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== FINAL CTA (cream block) ===================== -->
+      <section class="section--tight" id="contact">
+        <div class="container">
+          <div class="block final-cta reveal">
+            <span class="orb orb--a" aria-hidden="true"></span>
+            <span class="eyebrow" data-he="התחל עכשיו" data-ar="ابدأ الآن">Start now</span>
+            <h2 class="display-lg" data-he="הצוות שלך יכול לעשות פי 3 יותר שיחות — החל מהיום." data-ar="يمكن لفريقك إجراء 3 أضعاف المكالمات — ابتداءً من اليوم.">Your team can make 3× more calls — starting today.</h2>
+            <p class="body-lg measure" data-he="תנו לקוליגנט לחייג ולכתוב כל סיכום במקומכם. התחילו בחינם — ללא כרטיס אשראי." data-ar="دع كوليجنت يؤتمت المكالمات ويكتب كل ملخص نيابةً عنك. ابدأ مجاناً — بدون بطاقة ائتمان.">
+              Let Kolligent automate the calls and write every summary for you. Start free — no credit
+              card required.
+            </p>
+            <div class="hero__cta" style="justify-content: center">
+              <button class="btn btn--primary" type="button" data-signup data-he="התחל בחינם" data-ar="ابدأ مجاناً">Start for free</button>
+              <a class="btn btn--secondary" href="mailto:hello@kolligent.com" data-he="דברו איתנו" data-ar="تحدث إلينا">Talk to us</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ============================ SIGN-UP MODAL ============================ -->
+    <div class="signup" id="signup" aria-hidden="true">
+      <div class="signup__backdrop" data-signup-close></div>
+      <div class="signup__panel" role="dialog" aria-modal="true" aria-labelledby="signupTitle">
+        <button class="signup__close" id="signupClose" type="button" aria-label="Close" data-signup-close>✕</button>
+
+        <!-- form view -->
+        <div id="signupForm">
+          <span class="eyebrow" data-he="התחל בחינם" data-ar="ابدأ مجاناً">Start for free</span>
+          <h3 class="signup__title" id="signupTitle" data-he="בוא נקים לך חשבון" data-ar="لنجهّز لك حساباً.">Let's get you set up.</h3>
+          <p class="signup__sub" data-he="מלאו את הפרטים ונחזור אליכם תוך יום עסקים אחד עם חשבון מוכן לעבודה." data-ar="املأ بياناتك وسنجهّز لك حساباً جاهزاً للعمل خلال يوم عمل واحد.">
+            Fill in your details and we'll set up your account within one business day.
+          </p>
+
+          <form class="signup__form" id="signupFormEl" novalidate>
+            <div class="signup__row">
+              <label class="signup__field">
+                <span data-he="שם מלא" data-ar="الاسم الكامل">Full name</span>
+                <input type="text" name="name" required autocomplete="name" placeholder="Your full name" data-he-ph="השם המלא שלך" data-ar-ph="اسمك الكامل" />
+              </label>
+              <label class="signup__field">
+                <span data-he="אימייל עסקי" data-ar="البريد الإلكتروني المهني">Work email</span>
+                <input type="email" name="email" required autocomplete="email" placeholder="you@company.com" data-he-ph="you@company.com" data-ar-ph="you@company.com" />
+              </label>
+            </div>
+
+            <div class="signup__row">
+              <label class="signup__field">
+                <span data-he="טלפון" data-ar="الهاتف">Phone</span>
+                <input type="tel" name="phone" required autocomplete="tel" placeholder="+972 5X-XXX-XXXX" data-he-ph="+972 5X-XXX-XXXX" data-ar-ph="+972 5X-XXX-XXXX" />
+              </label>
+              <label class="signup__field">
+                <span data-he="מספר נציגים" data-ar="عدد الممثلين">Number of agents</span>
+                <select name="agents" required>
+                  <option value="" data-he="בחר…" data-ar="اختر…">Select…</option>
+                  <option value="1">1</option>
+                  <option value="2-5">2–5</option>
+                  <option value="5-10">5–10</option>
+                  <option value="10-20">10–20</option>
+                  <option value="21+">21+</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="signup__row">
+              <label class="signup__field">
+                <span data-he="סוג העסק" data-ar="نوع النشاط التجاري">Business type</span>
+                <select name="businessType">
+                  <option value="" data-he="בחר…" data-ar="اختر…">Select…</option>
+                  <option value="agency" data-he="סוכנות" data-ar="وكالة">Agency</option>
+                  <option value="realestate" data-he="נדל״ן" data-ar="عقارات">Real estate</option>
+                  <option value="insurance" data-he="ביטוח" data-ar="تأمين">Insurance</option>
+                  <option value="finance" data-he="פיננסים" data-ar="مالية">Finance</option>
+                  <option value="telecom" data-he="טלקום" data-ar="اتصالات">Telecom</option>
+                  <option value="marketing" data-he="שיווק" data-ar="تسويق">Marketing</option>
+                  <option value="other" data-he="אחר" data-ar="أخرى">Other</option>
+                </select>
+              </label>
+              <label class="signup__field">
+                <span data-he="הערות (אופציונלי)" data-ar="تعليقات (اختياري)">Comments (optional)</span>
+                <input type="text" name="comments" placeholder="Anything we should know?" data-he-ph="משהו שכדאי שנדע?" data-ar-ph="أي شيء يجب أن نعرفه؟" />
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn--primary btn--block signup__submit" data-he="צור לי חשבון" data-ar="أنشئ حسابي">Create my account</button>
+            <p class="signup__error" id="signupError" hidden data-he="משהו השתבש. נסו שוב או דברו איתנו בוואטסאפ." data-ar="حدث خطأ ما. يرجى المحاولة مرة أخرى أو راسلنا على واتساب.">
+              Something went wrong. Please try again or message us on WhatsApp.
+            </p>
+            <p class="signup__alt">
+              <span data-he="מעדיפים לדבר?" data-ar="تفضّل التحدث؟">Prefer to talk?</span>
+              <a href="https://wa.me/972509444706?text=Hi%2C%20I%27d%20like%20to%20sign%20up%20for%20Kolligent" target="_blank" rel="noopener" data-he="דברו איתנו בוואטסאפ ←" data-ar="تحدّث معنا على واتساب ←">Chat on WhatsApp →</a>
+            </p>
+          </form>
+        </div>
+
+        <!-- success view -->
+        <div id="signupSuccess" hidden>
+          <div class="signup__success">
+            <div class="signup__check" aria-hidden="true">✓</div>
+            <h3 class="signup__title" data-he="קיבלנו! נחזור אליכם בקרוב." data-ar="تم! سنتواصل معك قريباً.">You're in! We'll be in touch shortly.</h3>
+            <p class="signup__sub" data-he="צוות קוליגנט ייצור איתכם קשר תוך יום עסקים אחד כדי להפעיל את החשבון." data-ar="سيتواصل معك فريق كوليجنت خلال يوم عمل واحد لتفعيل حسابك.">
+              The Kolligent team will reach out within one business day to activate your account.
+            </p>
+            <button class="btn btn--secondary" type="button" data-signup-close data-he="סגירה" data-ar="إغلاق">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================ FOOTER ============================ -->
+    <footer class="footer">
+      <div class="container">
+        <div class="footer__top">
+          <div class="footer__brand">
+            <span class="brand"><svg class="brand__logo brand__logo--lg" viewBox="0 0 178 38" role="img" aria-label="Kolligent"><use href="#kolligent-logo" /></svg></span>
+            <p class="footer__desc" data-he="קוליגנט היא מערכת החיוג החכמה לצוותי מכירות. יותר שיחות, לידים חכמים, אפס זמן מבוזבז." data-ar="كوليجنت هو منصة الاتصال الذكي المبنية لفرق المبيعات. مزيد من المكالمات، عملاء أذكى، صفر وقت مهدر.">
+              The AI-powered calling platform built for sales teams. More calls, smarter leads, zero
+              wasted time.
+            </p>
+          </div>
+          <div class="footer__col">
+            <div class="footer__colhead" data-he="מוצר" data-ar="المنتج">Product</div>
+            <a href="#features" data-he="חייגן אוטומטי" data-ar="الاتصال التلقائي">Auto-dialer</a>
+            <a href="#features" data-he="סיכומי AI" data-ar="ملخصات الذكاء الاصطناعي">AI summaries</a>
+            <a href="#features" data-he="ניהול קמפיינים" data-ar="مدير الحملات">Campaign manager</a>
+            <a href="#realestate" data-he="תדריכי שוק" data-ar="تدريبات السوق">Market briefings</a>
+          </div>
+          <div class="footer__col">
+            <div class="footer__colhead" data-he="קישורים מהירים" data-ar="روابط سريعة">Quick links</div>
+            <a href="#how" data-he="איך זה עובד" data-ar="كيف يعمل">How it works</a>
+            <a href="#faq" data-he="שאלות נפוצות" data-ar="الأسئلة الشائعة">FAQ</a>
+            <a href="#contact" data-he="צור קשר" data-ar="اتصل بنا">Contact</a>
+            <a href="https://app.kolligent.com" data-he="התחברות" data-ar="تسجيل الدخول">Login</a>
+          </div>
+          <div class="footer__col">
+            <div class="footer__colhead" data-he="משפטי" data-ar="قانوني">Legal</div>
+            <a href="#" data-he="מדיניות פרטיות" data-ar="سياسة الخصوصية">Privacy policy</a>
+            <a href="#" data-he="תנאים והגבלות" data-ar="الشروط والأحكام">Terms &amp; conditions</a>
+            <a href="#" data-he="מדיניות עוגיות" data-ar="سياسة ملفات تعريف الارتباط">Cookie policy</a>
+          </div>
+        </div>
+        <div class="footer__bottom">
+          <span class="footer__copy" data-he="© 2026 קוליגנט. כל הזכויות שמורות." data-ar="© 2026 كوليجنت. جميع الحقوق محفوظة.">© 2026 Kolligent. All rights reserved.</span>
+          <a class="footer__copy" href="https://app.kolligent.com">app.kolligent.com</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- EmailJS SDK — same provider as the Landing-page folder -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+    <!-- ============================ SCRIPT ============================ -->
+    <script>
+      // EmailJS — same setup as Landing-page/src/environments/environment.ts
+      const EMAILJS = {
+        serviceId: "service_kolligent",
+        templateId: "template_4z9pszu",
+        publicKey: "xpxVt0mNHBM9yL17J",
+      };
+      if (window.emailjs) emailjs.init({ publicKey: EMAILJS.publicKey });
+
+      // Mobile menu
+      const menu = document.getElementById("mobileMenu");
+      const open = document.getElementById("navToggle");
+      const close = document.getElementById("navClose");
+      const setMenu = (on) => {
+        menu.classList.toggle("is-open", on);
+        menu.setAttribute("aria-hidden", String(!on));
+        open.setAttribute("aria-expanded", String(on));
+        document.body.style.overflow = on ? "hidden" : "";
+      };
+      open.addEventListener("click", () => setMenu(true));
+      close.addEventListener("click", () => setMenu(false));
+      menu.querySelectorAll("[data-close]").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+
+      // Sign-up modal — lead-capture form (mirrors the production fp-signup-modal).
+      // NOTE: production submits via EmailJS (service_kolligent / template_4z9pszu);
+      // this static prototype simulates the send. The Angular port wires the real
+      // EmailJS call (or a POST to the backend /auth/register) in SignupModalService.
+      const signup = document.getElementById("signup");
+      const signupFormEl = document.getElementById("signupFormEl");
+      const signupFormView = document.getElementById("signupForm");
+      const signupSuccess = document.getElementById("signupSuccess");
+      const signupError = document.getElementById("signupError");
+      const openSignup = () => {
+        setMenu(false);
+        signup.classList.add("is-open");
+        signup.setAttribute("aria-hidden", "false");
+        document.body.style.overflow = "hidden";
+        const first = signupFormEl.querySelector("input");
+        if (first) setTimeout(() => first.focus(), 60);
+      };
+      const closeSignup = () => {
+        signup.classList.remove("is-open");
+        signup.setAttribute("aria-hidden", "true");
+        document.body.style.overflow = "";
+        signupFormView.hidden = false;
+        signupSuccess.hidden = true;
+        signupError.hidden = true;
+        signupFormEl.reset();
+        signupFormEl.querySelector(".signup__submit").disabled = false;
+      };
+      document.querySelectorAll("[data-signup]").forEach((b) =>
+        b.addEventListener("click", (e) => {
+          e.preventDefault();
+          openSignup();
+        })
+      );
+      signup.querySelectorAll("[data-signup-close]").forEach((el) => el.addEventListener("click", closeSignup));
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && signup.classList.contains("is-open")) closeSignup();
+      });
+      signupFormEl.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!signupFormEl.checkValidity()) {
+          signupFormEl.reportValidity();
+          return;
+        }
+        const btn = signupFormEl.querySelector(".signup__submit");
+        const val = (n) => signupFormEl.querySelector('[name="' + n + '"]').value.trim();
+        btn.disabled = true;
+        signupError.hidden = true;
+        try {
+          if (!window.emailjs) throw new Error("EmailJS SDK not loaded");
+          // Same call shape as Landing-page's fp-signup-modal (+ email/reply_to).
+          await emailjs.send(EMAILJS.serviceId, EMAILJS.templateId, {
+            from_name: val("name"),
+            email: val("email"),
+            reply_to: val("email"),
+            phone: val("phone"),
+            agents: val("agents"),
+            business_type: val("businessType") || "—",
+            comments: val("comments") || "—",
+          });
+          signupFormView.hidden = true;
+          signupSuccess.hidden = false;
+        } catch (err) {
+          signupError.hidden = false;
+          btn.disabled = false;
+        }
+      });
+
+      // Scroll reveal (with fallback if IntersectionObserver is unavailable)
+      const reveals = document.querySelectorAll(".reveal");
+      if (!("IntersectionObserver" in window)) {
+        reveals.forEach((el) => el.classList.add("is-in"));
+      }
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add("is-in");
+              io.unobserve(e.target);
+            }
+          });
+        },
+        { threshold: 0.12 }
+      );
+      reveals.forEach((el) => io.observe(el));
+
+      // ===================== Language switcher (EN / HE / AR) =====================
+      // Dropdown with flags, default Hebrew, persisted to localStorage — mirrors
+      // the production Landing-page LangService. Strings come from the Landing-page
+      // he.json / ar.json. English is the markup default and is stashed on load.
+      const LANGS = {
+        he: { label: "עברית", flag: "🇮🇱", dir: "rtl" },
+        en: { label: "English", flag: "🇺🇸", dir: "ltr" },
+        ar: { label: "العربية", flag: "🇸🇦", dir: "rtl" },
+      };
+
+      const i18nEls = document.querySelectorAll("[data-he]");
+      // Stash the original English (innerHTML, so markup like <em> survives).
+      i18nEls.forEach((el) => (el.dataset.en = el.innerHTML));
+      // Form placeholders translate too (attribute, not innerHTML).
+      const phEls = document.querySelectorAll("[data-he-ph]");
+      phEls.forEach((el) => (el.dataset.enPh = el.getAttribute("placeholder") || ""));
+
+      const langSwitch = document.getElementById("langSwitch");
+      const langBtn = document.getElementById("langBtn");
+      const langMenu = document.getElementById("langMenu");
+      const langFlag = document.getElementById("langFlag");
+      const langLabel = document.getElementById("langLabel");
+      const langOpts = langMenu.querySelectorAll(".lang__opt");
+
+      const readLang = () => {
+        try {
+          return localStorage.getItem("kolligent_lang");
+        } catch (e) {
+          return null;
+        }
+      };
+      const saveLang = (code) => {
+        try {
+          localStorage.setItem("kolligent_lang", code);
+        } catch (e) {}
+      };
+
+      const transFor = (el, code) =>
+        code === "en" ? el.dataset.en : code === "ar" ? el.dataset.ar : el.dataset.he;
+      const phFor = (el, code) =>
+        code === "en"
+          ? el.dataset.enPh
+          : code === "ar"
+            ? el.getAttribute("data-ar-ph")
+            : el.getAttribute("data-he-ph");
+
+      const applyLang = (code) => {
+        if (!LANGS[code]) code = "he";
+        const meta = LANGS[code];
+        const root = document.documentElement;
+        root.lang = code;
+        root.dir = meta.dir;
+        i18nEls.forEach((el) => {
+          const v = transFor(el, code);
+          if (v != null) el.innerHTML = v;
+        });
+        phEls.forEach((el) => el.setAttribute("placeholder", phFor(el, code) || ""));
+        langFlag.textContent = meta.flag;
+        langLabel.textContent = meta.label;
+        langOpts.forEach((o) => o.classList.toggle("is-active", o.dataset.lang === code));
+        saveLang(code);
+      };
+
+      const openLangMenu = () => {
+        langSwitch.classList.add("is-open");
+        langMenu.hidden = false;
+        langBtn.setAttribute("aria-expanded", "true");
+      };
+      const closeLangMenu = () => {
+        langSwitch.classList.remove("is-open");
+        langMenu.hidden = true;
+        langBtn.setAttribute("aria-expanded", "false");
+      };
+
+      langBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        langMenu.hidden ? openLangMenu() : closeLangMenu();
+      });
+      langOpts.forEach((o) =>
+        o.addEventListener("click", () => {
+          applyLang(o.dataset.lang);
+          closeLangMenu();
+        })
+      );
+      document.addEventListener("click", (e) => {
+        if (!langSwitch.contains(e.target)) closeLangMenu();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeLangMenu();
+      });
+
+      // Default Hebrew; honor a previously saved choice.
+      const saved = readLang();
+      applyLang(saved && LANGS[saved] ? saved : "he");
+    </script>
+  </body>
+</html>

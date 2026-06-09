@@ -1,9 +1,7 @@
 # Frontend
 
-Two separate Angular 20 apps:
-
-- **`Frontend-voice/`** — the product: the CRM dashboard + in-browser Twilio softphone.
-- **`Landing-page/`** — the marketing/landing site (slim, separate build; not covered by the knowledge graph).
+- **`Frontend-voice/`** — the product: the CRM dashboard + in-browser Twilio softphone. Angular 20.
+- **`Landing-page/`** — the marketing/landing site. A **static HTML/CSS** page (no framework, no build); not covered by the knowledge graph.
 
 ---
 
@@ -70,4 +68,4 @@ npm test           # Karma/Jasmine unit tests
 
 ## `Landing-page/`
 
-A separate, slim Angular 20 app for marketing. It reuses the same conventions (standalone components, ngx-translate, TailwindCSS) but **does not call the backend or authenticate** — the visitor's language is persisted in `localStorage` only. It is intentionally excluded from the knowledge graph (`.understandignore`) so analysis stays focused on the product app.
+A self-contained **static** marketing site: a single [`index.html`](../Landing-page/index.html) + [`styles.css`](../Landing-page/styles.css), no framework and no build step. It **does not call the backend or authenticate**. Trilingual (he default / en / ar) via inline `data-he`/`data-ar` attributes and a small language-switcher script; the choice is persisted in `localStorage['kolligent_lang']`. The sign-up modal submits via EmailJS. Vercel deploys the folder as static (`vercel.json` → `framework: null`, no build); CI serves it and runs k6 smoke + load tests. It is intentionally excluded from the knowledge graph (`.understandignore`) so analysis stays focused on the product app.

@@ -15,7 +15,7 @@ are followed, not ignored.
 - [`docs/README.md`](./docs/README.md) — start here: repo map + where everything lives
 - [`docs/architecture.md`](./docs/architecture.md) — system design, the 11 layers, the core call→transcribe→summarize flow
 - [`docs/backend.md`](./docs/backend.md) — Voice-transcript (FastAPI backend)
-- [`docs/frontend.md`](./docs/frontend.md) — Frontend-voice / Landing-page (Angular 20)
+- [`docs/frontend.md`](./docs/frontend.md) — Frontend-voice (Angular 20) / Landing-page (static HTML/CSS)
 - [`docs/features.md`](./docs/features.md) — feature & spec index (001–036)
 - [`docs/operations.md`](./docs/operations.md) — deploy, environments, testing, gotchas
 - [`PRODUCT.md`](./PRODUCT.md) — plain-English product overview

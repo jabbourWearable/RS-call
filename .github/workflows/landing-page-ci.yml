@@ -21,9 +21,9 @@ defaults:
     working-directory: Landing-page
 
 jobs:
-  # 1) Make sure the landing page actually compiles, then hand the built
-  #    static files to the load-test job as an artifact.
-  build:
+  # The landing page is a static HTML/CSS site (no build step). Serve the files
+  # as-is and hammer them with k6 — the smoke + load thresholds gate the build.
+  loadtest:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -33,48 +33,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
-          cache-dependency-path: Landing-page/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        env:
-          # APP_URL is required by scripts/generate-env.js. A secret can override
-          # it; otherwise we build against a placeholder just to verify it compiles.
-          APP_URL: ${{ secrets.LANDING_APP_URL || 'https://app.kolligent.com' }}
-          EMAILJS_SERVICE_ID: ${{ secrets.EMAILJS_SERVICE_ID }}
-          EMAILJS_TEMPLATE_ID: ${{ secrets.EMAILJS_TEMPLATE_ID }}
-          EMAILJS_CONTACT_TEMPLATE_ID: ${{ secrets.EMAILJS_CONTACT_TEMPLATE_ID }}
-          EMAILJS_PUBLIC_KEY: ${{ secrets.EMAILJS_PUBLIC_KEY }}
-        run: npm run build
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: landing-dist
-          path: Landing-page/dist
-          retention-days: 1
-
-  # 2) Serve the built files and hammer them with k6 (smoke + load).
-  #    k6 thresholds decide pass/fail — a slow or erroring page fails CI.
-  loadtest:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download build artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: landing-dist
-          path: Landing-page/dist
-
-      - name: Serve static build
+      - name: Serve static site
         run: |
-          npx --yes serve -s dist/kolligent-landing/browser -l 4201 &
+          npx --yes serve -s . -l 4201 &
           npx --yes wait-on --timeout 60000 http://localhost:4201
 
       - name: Install k6
