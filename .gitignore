@@ -70,3 +70,11 @@ dev.sh
 .gstack/
 .understand-anything/
 instagram-launch/
+videos/
+.agents/
+
+.specify/
+promts-for-llm.md
+
+.agent/
+skills-lock.json
