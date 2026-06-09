@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { Observable, Subject, Subscription } from 'rxjs';
+import { firstValueFrom, Observable, Subject, Subscription } from 'rxjs';
 
 import { fetchEventSource } from '@microsoft/fetch-event-source';
 
@@ -37,6 +37,9 @@ export class LiveEventsService implements OnDestroy {
     private backoffMs = 0;          // current 503 backoff
     private readonly BACKOFF_STEPS = [30_000, 60_000, 300_000];
     private backoffTimer: ReturnType<typeof setTimeout> | null = null;
+
+    private authRefreshAttempts = 0;
+    private readonly MAX_AUTH_REFRESH_ATTEMPTS = 3;
 
     constructor(private auth: AuthService) {}
 
@@ -81,12 +84,13 @@ export class LiveEventsService implements OnDestroy {
             onopen: async (res) => {
                 if (res.status === 200) {
                     this.backoffMs = 0;
+                    this.authRefreshAttempts = 0;
                     return;
                 }
                 if (res.status === 401) {
-                    // The auth interceptor handles refresh on the next HTTP
-                    // call; do not loop here.
                     ctrl.abort();
+                    this.controller = null;
+                    this.scheduleAuthRefreshAndReopen();
                     throw new Error('events_stream_unauthorized');
                 }
                 if (res.status === 503) {
@@ -102,6 +106,15 @@ export class LiveEventsService implements OnDestroy {
                 if (ev.event === 'terminated') {
                     ctrl.abort();
                     this.controller = null;
+                    if (ev.data) {
+                        try {
+                            const payload = JSON.parse(ev.data) as { reason?: string };
+                            if (payload.reason === 'auth_expired') {
+                                this.scheduleAuthRefreshAndReopen();
+                                return;
+                            }
+                        } catch { /* non-JSON terminated payload — stop cleanly */ }
+                    }
                     return;
                 }
                 if (!ev.data) return;
@@ -131,6 +144,25 @@ export class LiveEventsService implements OnDestroy {
                 }
             },
         });
+    }
+
+    private scheduleAuthRefreshAndReopen(): void {
+        if (this.auth.isAuthDead()) return;
+        if (this.authRefreshAttempts >= this.MAX_AUTH_REFRESH_ATTEMPTS) return;
+        this.authRefreshAttempts++;
+
+        void firstValueFrom(this.auth.refreshToken()).then(
+            () => {
+                const token = this.auth.getAccessToken();
+                if (token && !this.auth.isAuthDead() && !this.controller) {
+                    this.openStream(token);
+                }
+            },
+            () => {
+                // Refresh failed — auth.refreshToken() already navigates to sign-in
+                // and sets _authDead. Nothing more to do.
+            },
+        );
     }
 
     private scheduleBackoffReopen(): void {

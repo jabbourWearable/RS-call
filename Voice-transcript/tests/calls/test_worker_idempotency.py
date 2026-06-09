@@ -56,7 +56,7 @@ def _patch_session(analysis, call_row=None):
     async def _maker():
         session = MagicMock()
         scalars = MagicMock()
-        rows = [analysis, call_row, analysis, call_row]  # generous queue
+        rows = [analysis, call_row, call_row, call_row]  # analysis(idempotency), call×3
 
         async def _exec(_q):
             r = rows.pop(0) if rows else None
@@ -75,10 +75,10 @@ def _patch_session(analysis, call_row=None):
 
 
 def test_summarize_call_skips_when_status_completed():
-    """If summary_status is already 'completed', summarize_call must not call Groq
-    and must not publish another summary.completed event.
+    """If summary_status is already 'available' (the canonical success value since T004),
+    summarize_call must not call Groq and must not publish another summary.completed event.
     """
-    analysis = _stub_analysis_with_status(summary_status="completed")
+    analysis = _stub_analysis_with_status(summary_status="available")
 
     publish_mock = AsyncMock(return_value=True)
     llm_class = MagicMock()
@@ -114,7 +114,7 @@ def test_transcribe_call_skips_aws_poll_when_already_completed():
     second time. It SHOULD still re-enqueue summarize_call.
     """
     analysis = _stub_analysis_with_status(transcription_status="completed")
-    call_row = SimpleNamespace(org_id=ORG_ID, call_id=CALL_ID)
+    call_row = SimpleNamespace(org_id=ORG_ID, call_id=CALL_ID, lead_id=None)
 
     publish_mock = AsyncMock(return_value=True)
     transcribe_client = MagicMock()  # must remain untouched

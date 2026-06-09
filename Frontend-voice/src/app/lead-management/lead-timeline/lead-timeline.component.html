@@ -171,22 +171,6 @@
         </div>
     </div>
 
-    <!-- Live AI-pipeline phase pill (transcribing / summarizing).
-         Inline, non-disruptive; appears only while the SSE channel reports
-         active processing for any call in the org. -->
-    @if (liveProcessingPhase) {
-        <div class="flex items-center gap-[8px] mb-[12px] px-[12px] py-[8px] rounded-md bg-purple-50 dark:bg-purple-900/20 border border-purple-100 dark:border-purple-900/40">
-            <span class="animate-spin material-symbols-outlined !text-[16px] text-purple-500">progress_activity</span>
-            <span class="text-xs font-medium text-purple-700 dark:text-purple-300">
-                @if (liveProcessingPhase === 'transcribing') {
-                    {{ 'CALL_PROCESSING.TRANSCRIBING' | translate }}
-                } @else {
-                    {{ 'CALL_PROCESSING.SUMMARIZING' | translate }}
-                }
-            </span>
-        </div>
-    }
-
     <!-- Timeline -->
     <div class="timeline-scroll overflow-y-auto ltr:pr-[8px] rtl:pl-[8px]">
         @for (event of events; track trackByEvent($index, event)) {
@@ -268,11 +252,46 @@
                     @if (event.type === 'ai_summary') {
                         <div class="bg-gray-50 dark:bg-[#15203c] rounded-md p-[12px] mt-[4px]">
 
-                            <!-- State: generating / pending (row exists but LLM hasn't run yet) -->
+                            <!-- State: generating / pending — stepper + skeleton -->
                             @if (isGenerating(event) || isPending(event)) {
-                                <div class="flex items-center gap-[8px] text-sm text-gray-500 dark:text-gray-400">
-                                    <span class="animate-spin material-symbols-outlined !text-[18px]">progress_activity</span>
-                                    <span>{{ 'CALL_SUMMARY.GENERATING' | translate }}</span>
+                                <div dir="rtl" class="flex flex-col gap-[12px]" aria-live="polite" aria-busy="true">
+
+                                    <!-- Stepper: Transcribing → Summarizing -->
+                                    <div class="flex items-center gap-[6px] text-xs flex-wrap">
+                                        <span class="flex items-center gap-[4px]"
+                                              [class.text-purple-500]="liveProcessingPhase === 'transcribing'"
+                                              [class.text-green-500]="liveProcessingPhase === 'summarizing'"
+                                              [class.text-gray-400]="!liveProcessingPhase">
+                                            @if (liveProcessingPhase === 'transcribing') {
+                                                <i class="material-symbols-outlined !text-[14px] animate-spin">progress_activity</i>
+                                            } @else if (liveProcessingPhase === 'summarizing') {
+                                                <i class="material-symbols-outlined !text-[14px]">check_circle</i>
+                                            } @else {
+                                                <i class="material-symbols-outlined !text-[14px]">hourglass_empty</i>
+                                            }
+                                            {{ 'CALL_PROCESSING.TRANSCRIBING' | translate }}
+                                        </span>
+                                        <i class="material-symbols-outlined !text-[12px] text-gray-300">arrow_forward_ios</i>
+                                        <span class="flex items-center gap-[4px]"
+                                              [class.text-purple-500]="liveProcessingPhase === 'summarizing'"
+                                              [class.text-gray-400]="liveProcessingPhase !== 'summarizing'">
+                                            @if (liveProcessingPhase === 'summarizing') {
+                                                <i class="material-symbols-outlined !text-[14px] animate-spin">progress_activity</i>
+                                            } @else {
+                                                <i class="material-symbols-outlined !text-[14px]">hourglass_empty</i>
+                                            }
+                                            {{ 'CALL_PROCESSING.SUMMARIZING' | translate }}
+                                        </span>
+                                    </div>
+
+                                    <!-- Animated skeleton placeholder -->
+                                    <div class="space-y-[6px]">
+                                        <div class="h-[10px] w-[90%] rounded bg-gray-100 dark:bg-[#172036] animate-pulse"></div>
+                                        <div class="h-[10px] w-[75%] rounded bg-gray-100 dark:bg-[#172036] animate-pulse [animation-delay:150ms]"></div>
+                                        <div class="h-[10px] w-[55%] rounded bg-gray-100 dark:bg-[#172036] animate-pulse [animation-delay:300ms]"></div>
+                                    </div>
+
+                                    <span class="text-xs text-gray-400">{{ 'CALL_PROCESSING.MAY_TAKE_HINT' | translate }}</span>
                                 </div>
                             }
 

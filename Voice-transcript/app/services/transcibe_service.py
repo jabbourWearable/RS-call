@@ -67,8 +67,8 @@ class TranscribeService:
     async def process_transcript_background(
         call_id: str,
         job_name: str,
-        max_attempts: int = 20,
-        poll_interval: int = 10,
+        max_attempts: int = 24,
+        poll_interval: int = 5,
     ) -> None:
         """
         Background task launched after recording webhook.
@@ -84,8 +84,6 @@ class TranscribeService:
 
         # ── Poll AWS until job completes ──────────────────────────
         for attempt in range(1, max_attempts + 1):
-            await asyncio.sleep(poll_interval)
-
             try:
                 job_info = transcribe_client.get_job_result(job_name)
                 aws_status = job_info.get("status")
@@ -96,13 +94,11 @@ class TranscribeService:
                         job_info["url"]
                     )
 
-                    # ── Guard: function returned None or empty ────────────────
                     if not transcript_data:
                         print(f"⚠️ download_transcript_with_speakers returned None — retrying")
-                        continue
-
-                    print(f"✅ Transcript downloaded — {len(transcript_data.get('segments', []))} segments")
-                    break
+                    else:
+                        print(f"✅ Transcript downloaded — {len(transcript_data.get('segments', []))} segments")
+                        break
 
                 elif aws_status == "FAILED":
                     print(f"❌ AWS Transcribe job failed: {job_name}")
@@ -111,7 +107,8 @@ class TranscribeService:
 
             except Exception as e:
                 print(f"⚠️ Poll attempt {attempt} error: {type(e).__name__}: {e}")
-                continue
+
+            await asyncio.sleep(poll_interval)
 
         # ── Timed out — no result after max attempts ──────────────
         if not transcript_data:
@@ -245,7 +242,7 @@ class TranscribeService:
                         analysis.summary_status = "generating"
                         await db.flush()
 
-                        llm = LLMService(model="quality")
+                        llm = LLMService(model="fast")
                         insights = await llm.analyze_call(
                             segments,
                             prompt_override=prompt_override,

@@ -65,13 +65,16 @@ def test_summary_started_valid_and_missing_call_id():
 
 
 def test_summary_completed_valid_and_invalid_status():
-    ok = CallSummaryCompleted(org_id=ORG_ID, call_id=CALL_ID, summary_status="completed")
-    assert ok.type == "call.summary.completed"
-    assert ok.summary_status == "completed"
+    # Since feature 037 (T004) the canonical success value is "available", not "completed".
+    for valid in ("available", "empty", "failed", "skipped"):
+        ok = CallSummaryCompleted(org_id=ORG_ID, call_id=CALL_ID, summary_status=valid)
+        assert ok.type == "call.summary.completed"
+        assert ok.summary_status == valid
 
-    # Invalid summary_status literal must be rejected.
-    with pytest.raises(ValidationError):
-        CallSummaryCompleted(org_id=ORG_ID, call_id=CALL_ID, summary_status="bogus")
+    # "completed" and other unknown literals must be rejected.
+    for invalid in ("completed", "bogus"):
+        with pytest.raises(ValidationError):
+            CallSummaryCompleted(org_id=ORG_ID, call_id=CALL_ID, summary_status=invalid)
 
 
 def test_inbound_notification_accepts_call_id_or_unknown_id():
@@ -107,7 +110,7 @@ def test_publish_event_returns_true_on_success():
     from app.integrations import redis_client
 
     event = CallSummaryCompleted(
-        org_id=ORG_ID, call_id=CALL_ID, summary_status="completed"
+        org_id=ORG_ID, call_id=CALL_ID, summary_status="available"
     )
     fake_redis = AsyncMock()
     fake_redis.publish = AsyncMock(return_value=1)

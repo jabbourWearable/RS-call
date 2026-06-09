@@ -13,6 +13,7 @@ export interface LiveCallEventBase {
     type: LiveCallEventType;
     org_id: string;
     emitted_at: string; // ISO-8601 UTC with millisecond precision
+    lead_id?: string | null;
 }
 
 export interface CallTranscriptionStarted extends LiveCallEventBase {
@@ -33,7 +34,7 @@ export interface CallSummaryStarted extends LiveCallEventBase {
 export interface CallSummaryCompleted extends LiveCallEventBase {
     type: 'call.summary.completed';
     call_id: string;
-    summary_status: 'completed' | 'failed' | 'empty';
+    summary_status: 'available' | 'empty' | 'failed' | 'skipped';
 }
 
 export interface InboundCallNotificationEvent extends LiveCallEventBase {

@@ -54,8 +54,11 @@ This is the spine of the product. Follow it through the code:
 3. **Twilio webhooks.** Status and recording callbacks hit `calls.py` (signature-verified via [`twilio_signature.py`](../Voice-transcript/app/core/twilio_signature.py)). On recording-ready, `call_service` enqueues background jobs.
 4. **Durable worker.** [`worker.py`](../Voice-transcript/app/worker.py) runs `transcribe_call` → `summarize_call` off the request path:
    - [`transcibe_service.py`](../Voice-transcript/app/services/transcibe_service.py) uploads audio to [S3](../Voice-transcript/app/integrations/aws_s3.py) and runs an [AWS Transcribe](../Voice-transcript/app/integrations/aws_transcribe.py) `he-IL` job.
-   - The LLM service turns the transcript into a **structured Hebrew summary** via the [Groq client](../Voice-transcript/app/integrations/llm_client.py); result persisted to `CallAnalysis`.
-5. **Live update.** Progress is published over Redis pub/sub and streamed to the browser via [`events.py`](../Voice-transcript/app/api/v1/events.py) (SSE) → [`live-events.service.ts`](../Frontend-voice/src/app/services/live-events/live-events.service.ts), so transcripts and summaries land in the UI live.
+   - The LLM service turns the transcript into a **structured Hebrew summary** via the [Groq client](../Voice-transcript/app/integrations/llm_client.py); result persisted to `CallAnalysis` with status `available | empty | failed | skipped`.
+   - **After every status write** (`queued` at row creation, each phase transition, terminal) the worker calls `invalidate_lm_for_lead(org_id, lead_id)` so the timeline cache is never stale.
+   - An **8-minute watchdog** (`summary_watchdog`) is enqueued at row creation; if the row is still non-terminal at +8 min it is force-failed, cache-invalidated, and a completion event is published — guaranteeing no infinite spinners.
+   - Transient LLM errors (timeout / 429 / 5xx) are re-raised for arq to retry (up to `max_tries=3`); only permanent failures or exhausted retries write `status="failed"`.
+5. **Live update.** Progress is published over Redis pub/sub and streamed to the browser via [`events.py`](../Voice-transcript/app/api/v1/events.py) (SSE) → [`live-events.service.ts`](../Frontend-voice/src/app/services/live-events/live-events.service.ts), so transcripts and summaries land in the UI live. Every `call.*` event now carries `lead_id` for per-lead attribution. The SSE service auto-recovers from 401 / `auth_expired` by refreshing the token and reopening the stream (bounded 3-attempt limit). A 30s×4 backstop poll in `lead-management.component.ts` catches any event the SSE stream missed.
 
 ### The auto-dialer "roll"
 

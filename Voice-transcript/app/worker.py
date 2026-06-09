@@ -50,6 +50,7 @@ from app.models.base import (
     User,
 )
 from app.services import realtime_service
+from app.services.dashboard_service import invalidate_lm_for_lead
 from app.services.realtime_service import (
     CallSummaryCompleted,
     CallSummaryStarted,
@@ -59,6 +60,25 @@ from app.services.realtime_service import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Limit concurrent Groq API calls across all orgs to avoid hitting the shared
+# API-key rate limit when many calls end simultaneously.
+_groq_sem = asyncio.Semaphore(5)
+
+
+def _is_transient_error(exc: BaseException) -> bool:
+    """Return True for errors where an arq retry is likely to succeed.
+
+    Covers: network timeouts, connection failures, HTTP 429 (rate-limit), 5xx.
+    """
+    import httpx  # lazy import — not always installed in test envs
+    if isinstance(exc, (httpx.TimeoutException, httpx.ConnectError, httpx.NetworkError)):
+        return True
+    response = getattr(exc, "response", None)
+    if response is not None:
+        status = getattr(response, "status_code", 0)
+        return status == 429 or status >= 500
+    return False
 
 
 # ── Helpers ────────────────────────────────────────────────────────
@@ -84,10 +104,11 @@ async def transcribe_call(ctx: dict, call_id: str, job_name: str) -> None:
     """
     call_uuid = UUID(call_id)
     transcribe_client = TranscribeClient()
-    max_attempts = 20
-    poll_interval = 10
+    max_attempts = 24
+    poll_interval = 5
 
-    # Fetch org_id + current status under a short-lived session.
+    # Fetch org_id + lead_id + current status under a short-lived session.
+    call_lead_id: Optional[str] = None
     async with async_session_maker() as db:
         analysis = (
             await db.execute(select(CallAnalysis).where(CallAnalysis.call_id == call_uuid))
@@ -100,6 +121,12 @@ async def transcribe_call(ctx: dict, call_id: str, job_name: str) -> None:
         if org_id is None:
             logger.warning("transcribe_call_missing_call_row call_id=%s", call_id)
             return
+
+        call_row_init = (
+            await db.execute(select(Call).where(Call.call_id == call_uuid))
+        ).scalars().first()
+        if call_row_init and call_row_init.lead_id:
+            call_lead_id = str(call_row_init.lead_id)
 
         already_done = analysis.transcription_status == "completed"
         already_failed = analysis.transcription_status == "failed"
@@ -114,12 +141,14 @@ async def transcribe_call(ctx: dict, call_id: str, job_name: str) -> None:
         return
 
     await realtime_service.publish_event(
-        CallTranscriptionStarted(org_id=org_id, call_id=call_id)
+        CallTranscriptionStarted(org_id=org_id, call_id=call_id, lead_id=call_lead_id)
     )
 
     transcript_data = None
     for attempt in range(1, max_attempts + 1):
-        await asyncio.sleep(poll_interval)
+        # Check first, sleep after — avoids wasting poll_interval seconds before
+        # the very first status check (AWS Transcribe for short calls completes
+        # in ~15-20s; sleeping first guaranteed a 10s dead-wait on every call).
         try:
             job_info = transcribe_client.get_job_result(job_name)
             aws_status = job_info.get("status")
@@ -133,21 +162,47 @@ async def transcribe_call(ctx: dict, call_id: str, job_name: str) -> None:
                 )
                 if not transcript_data:
                     logger.warning("transcribe_poll_empty_payload call_id=%s — retrying", call_id)
-                    continue
-                break
-            if aws_status == "FAILED":
-                await _set_analysis_status(call_uuid, transcription_status="failed")
+                else:
+                    break
+            elif aws_status == "FAILED":
+                await _set_analysis_status(
+                    call_uuid,
+                    transcription_status="failed",
+                    summary_status="failed",
+                )
+                await _invalidate_timeline_for_call(call_uuid)
+                if org_id:
+                    await realtime_service.publish_event(
+                        CallSummaryCompleted(
+                            org_id=org_id,
+                            call_id=call_id,
+                            lead_id=call_lead_id,
+                            summary_status="failed",
+                        )
+                    )
                 return
         except Exception as exc:  # noqa: BLE001
             logger.warning(
                 "transcribe_poll_error attempt=%d call_id=%s error=%s",
                 attempt, call_id, exc,
             )
-            continue
+        await asyncio.sleep(poll_interval)
 
     if not transcript_data:
         logger.warning("transcribe_call_timeout call_id=%s job=%s", call_id, job_name)
-        await _set_analysis_status(call_uuid, transcription_status="failed")
+        await _set_analysis_status(
+            call_uuid, transcription_status="failed", summary_status="failed"
+        )
+        await _invalidate_timeline_for_call(call_uuid)
+        if org_id:
+            await realtime_service.publish_event(
+                CallSummaryCompleted(
+                    org_id=org_id,
+                    call_id=call_id,
+                    lead_id=call_lead_id,
+                    summary_status="failed",
+                )
+            )
         return
 
     # Persist transcript columns under a fresh session.
@@ -163,8 +218,10 @@ async def transcribe_call(ctx: dict, call_id: str, job_name: str) -> None:
         analysis.updated_at = datetime.utcnow()
         await db.commit()
 
+    await _invalidate_timeline_for_call(call_uuid)
+
     await realtime_service.publish_event(
-        CallTranscriptionCompleted(org_id=org_id, call_id=call_id)
+        CallTranscriptionCompleted(org_id=org_id, call_id=call_id, lead_id=call_lead_id)
     )
 
     # Only enqueue summarize if the transcript has segments.
@@ -180,8 +237,14 @@ async def transcribe_call(ctx: dict, call_id: str, job_name: str) -> None:
                 analysis.summary_status = "empty"
                 analysis.updated_at = datetime.utcnow()
                 await db.commit()
+        await _invalidate_timeline_for_call(call_uuid)
         await realtime_service.publish_event(
-            CallSummaryCompleted(org_id=org_id, call_id=call_id, summary_status="empty")
+            CallSummaryCompleted(
+                org_id=org_id,
+                call_id=call_id,
+                lead_id=call_lead_id,
+                summary_status="empty",
+            )
         )
 
 
@@ -214,6 +277,17 @@ async def _set_analysis_status(call_uuid: UUID, **fields: Any) -> None:
         await db.commit()
 
 
+async def _invalidate_timeline_for_call(call_id: UUID) -> None:
+    """Bust the full-timeline cache for this call's lead. No-op when lead_id is None."""
+    async with async_session_maker() as db:
+        call_row = (
+            await db.execute(select(Call).where(Call.call_id == call_id))
+        ).scalars().first()
+        if call_row is None or call_row.lead_id is None:
+            return
+        await invalidate_lm_for_lead(str(call_row.org_id), str(call_row.lead_id))
+
+
 # ── Job: summarize_call ────────────────────────────────────────────
 
 
@@ -237,7 +311,7 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
         if analysis is None:
             logger.warning("summarize_call_missing_analysis call_id=%s", call_id)
             return
-        if analysis.summary_status in {"completed", "failed", "empty"}:
+        if analysis.summary_status in {"available", "empty", "failed", "skipped"}:
             logger.info(
                 "summarize_call_skip_terminal call_id=%s status=%s",
                 call_id, analysis.summary_status,
@@ -250,17 +324,30 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
             analysis.updated_at = datetime.utcnow()
             await db.commit()
             org_id = await _get_call_org_id(db, call_uuid)
+            await _invalidate_timeline_for_call(call_uuid)
             if org_id:
+                _call_lead_id_empty: Optional[str] = None
+                _call_row_empty = (
+                    await db.execute(select(Call).where(Call.call_id == call_uuid))
+                ).scalars().first()
+                if _call_row_empty and _call_row_empty.lead_id:
+                    _call_lead_id_empty = str(_call_row_empty.lead_id)
                 await realtime_service.publish_event(
-                    CallSummaryCompleted(org_id=org_id, call_id=call_id, summary_status="empty")
+                    CallSummaryCompleted(
+                        org_id=org_id,
+                        call_id=call_id,
+                        lead_id=_call_lead_id_empty,
+                        summary_status="empty",
+                    )
                 )
             return
 
         # Mark generating and emit summary.started under the same session.
         analysis.summary_status = "generating"
-        await db.flush()
+        await db.commit()
 
         org_id = await _get_call_org_id(db, call_uuid)
+        await _invalidate_timeline_for_call(call_uuid)
 
         # Gather anchoring metadata (campaign prompt override, agent name, lead name…).
         prompt_override: Optional[str] = None
@@ -268,11 +355,13 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
         customer_name = ""
         campaign_name = ""
         call_duration_str = ""
+        call_lead_id: Optional[str] = None
 
         call_row = (
             await db.execute(select(Call).where(Call.call_id == call_uuid))
         ).scalars().first()
         if call_row:
+            call_lead_id = str(call_row.lead_id) if call_row.lead_id else None
             if call_row.campaign_id:
                 cs = (
                     await db.execute(
@@ -310,22 +399,29 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
 
     if org_id:
         await realtime_service.publish_event(
-            CallSummaryStarted(org_id=org_id, call_id=call_id)
+            CallSummaryStarted(org_id=org_id, call_id=call_id, lead_id=call_lead_id)
         )
 
     # Call Groq outside the DB session so we don't hold a connection during the
-    # network round-trip.
+    # network round-trip. The semaphore caps concurrent requests across all orgs.
     try:
-        llm = LLMService(model="quality")
-        insights = await llm.analyze_call(
-            segments,
-            prompt_override=prompt_override,
-            agent_name=agent_name,
-            customer_name=customer_name,
-            campaign_name=campaign_name,
-            call_duration=call_duration_str,
-        )
+        llm = LLMService(model="fast")
+        async with _groq_sem:
+            insights = await llm.analyze_call(
+                segments,
+                prompt_override=prompt_override,
+                agent_name=agent_name,
+                customer_name=customer_name,
+                campaign_name=campaign_name,
+                call_duration=call_duration_str,
+            )
     except Exception as exc:  # noqa: BLE001
+        if _is_transient_error(exc) and ctx.get("job_try", 1) < WorkerSettings.max_tries:
+            logger.warning(
+                "summarize_call_transient_error call_id=%s try=%d error=%s — will retry",
+                call_id, ctx.get("job_try", 1), exc,
+            )
+            raise  # arq will retry; summary_status stays "generating"
         logger.exception("summarize_call_llm_error call_id=%s error=%s", call_id, exc)
         insights = None
 
@@ -353,14 +449,172 @@ async def summarize_call(ctx: dict, call_id: str) -> None:
         await db.commit()
         final_status = analysis.summary_status
 
+    if org_id and call_lead_id:
+        await invalidate_lm_for_lead(org_id, call_lead_id)
+
     if org_id:
+        _publishable = {"available", "empty", "failed", "skipped"}
         await realtime_service.publish_event(
             CallSummaryCompleted(
                 org_id=org_id,
                 call_id=call_id,
-                summary_status=final_status if final_status in {"completed", "failed", "empty"} else "failed",
+                lead_id=call_lead_id,
+                summary_status=final_status if final_status in _publishable else "failed",
             )
         )
+
+
+# ── Job: summary_watchdog ──────────────────────────────────────────
+
+
+async def summary_watchdog(ctx: dict, call_id: str) -> None:
+    """Hard-fail any call still in a non-terminal summary state after 8 minutes.
+
+    Enqueued at row creation with ``_defer_by=timedelta(minutes=8)`` and a
+    deterministic ``_job_id`` so it is idempotent (duplicate enqueues no-op).
+    If ``summary_status`` is already terminal, this is a clean no-op.
+    """
+    call_uuid = UUID(call_id)
+
+    async with async_session_maker() as db:
+        analysis = (
+            await db.execute(select(CallAnalysis).where(CallAnalysis.call_id == call_uuid))
+        ).scalars().first()
+        if analysis is None:
+            return
+        if analysis.summary_status in {"available", "empty", "failed", "skipped"}:
+            # Already resolved — nothing to do.
+            return
+
+        # Still stuck in a non-terminal state — force-fail it.
+        call_row = (
+            await db.execute(select(Call).where(Call.call_id == call_uuid))
+        ).scalars().first()
+        watchdog_lead_id: Optional[str] = None
+        watchdog_org_id: Optional[str] = None
+        if call_row:
+            watchdog_lead_id = str(call_row.lead_id) if call_row.lead_id else None
+            watchdog_org_id = str(call_row.org_id) if call_row.org_id else None
+
+        analysis.summary_status = "failed"
+        analysis.updated_at = datetime.utcnow()
+        await db.commit()
+
+    logger.warning(
+        "summary_watchdog_forced_fail call_id=%s lead_id=%s",
+        call_id, watchdog_lead_id,
+    )
+
+    await _invalidate_timeline_for_call(call_uuid)
+
+    if watchdog_org_id:
+        await realtime_service.publish_event(
+            CallSummaryCompleted(
+                org_id=watchdog_org_id,
+                call_id=call_id,
+                lead_id=watchdog_lead_id,
+                summary_status="failed",
+            )
+        )
+
+
+# ── Job: repair_stuck_summaries ────────────────────────────────────
+
+
+async def repair_stuck_summaries(ctx: dict, max_age_days: int = 7) -> None:
+    """One-time repair job: resolve all non-terminal AI summary rows ≤ max_age_days old.
+
+    For each stuck row:
+    - If a transcript exists (``transcription_status == "completed"``): re-enqueue
+      ``summarize_call`` so it gets a fresh LLM run.
+    - Otherwise: force ``summary_status = "failed"`` (no transcript → cannot summarize).
+
+    Idempotent: skips rows that have reached a terminal state since last check.
+    Org-scoped: logs a count per org for observability.
+    """
+    from datetime import timedelta
+
+    cutoff = datetime.utcnow() - timedelta(days=max_age_days)
+    non_terminal = {"queued", "generating"}
+
+    async with async_session_maker() as db:
+        stuck_rows = (
+            await db.execute(
+                select(CallAnalysis)
+                .where(
+                    CallAnalysis.summary_status.in_(non_terminal),
+                    CallAnalysis.created_at >= cutoff,
+                )
+            )
+        ).scalars().all()
+
+    if not stuck_rows:
+        logger.info("repair_stuck_summaries no stuck rows found")
+        return
+
+    logger.info("repair_stuck_summaries found=%d rows", len(stuck_rows))
+
+    redis = ctx.get("redis")
+    repaired = 0
+    failed = 0
+
+    for analysis in stuck_rows:
+        call_uuid = analysis.call_id
+
+        # Re-check inside a fresh session to avoid acting on stale state.
+        async with async_session_maker() as db:
+            fresh = (
+                await db.execute(
+                    select(CallAnalysis).where(CallAnalysis.call_id == call_uuid)
+                )
+            ).scalars().first()
+            if fresh is None or fresh.summary_status not in non_terminal:
+                continue  # already resolved
+
+            call_row = (
+                await db.execute(select(Call).where(Call.call_id == call_uuid))
+            ).scalars().first()
+            repair_lead_id: Optional[str] = None
+            repair_org_id: Optional[str] = None
+            if call_row:
+                repair_lead_id = str(call_row.lead_id) if call_row.lead_id else None
+                repair_org_id = str(call_row.org_id) if call_row.org_id else None
+
+            has_transcript = fresh.transcription_status == "completed"
+
+            if has_transcript:
+                # Re-enqueue for a fresh LLM run.
+                fresh.summary_status = "queued"
+                fresh.updated_at = datetime.utcnow()
+                await db.commit()
+                if redis:
+                    await redis.enqueue_job(
+                        "summarize_call",
+                        str(call_uuid),
+                        _job_id=f"repair_summarize:{call_uuid}",
+                    )
+                repaired += 1
+            else:
+                fresh.summary_status = "failed"
+                fresh.updated_at = datetime.utcnow()
+                await db.commit()
+                failed += 1
+
+            await _invalidate_timeline_for_call(call_uuid)
+            if repair_org_id and not has_transcript:
+                await realtime_service.publish_event(
+                    CallSummaryCompleted(
+                        org_id=repair_org_id,
+                        call_id=str(call_uuid),
+                        lead_id=repair_lead_id,
+                        summary_status="failed",
+                    )
+                )
+
+    logger.info(
+        "repair_stuck_summaries done re_enqueued=%d force_failed=%d",
+        repaired, failed,
+    )
 
 
 # ── Job: process_inbound_call ──────────────────────────────────────
@@ -461,16 +715,17 @@ async def _on_shutdown(ctx: dict) -> None:
 
 class WorkerSettings:
     redis_settings = _arq_redis_settings_from_url(settings.ARQ_REDIS_URL)
-    functions = [transcribe_call, summarize_call, process_inbound_call]
+    functions = [transcribe_call, summarize_call, process_inbound_call, summary_watchdog, repair_stuck_summaries]
     on_startup = _on_startup
     on_shutdown = _on_shutdown
     max_tries = 3
     keep_result = 60
     job_timeout = 300  # 5 minutes — enough for AWS Transcribe poll loop
-    # Seconds between queue polls. arq's default (0.5s) fires a zrangebyscore
-    # ~2×/sec, 24/7 — the dominant driver of Upstash per-command billing. At 5s
-    # idle polling drops ~10×. Trade-off: a job starts up to ~5s after enqueue,
-    # which mainly affects the inbound-call notification published by
-    # process_inbound_call. Post-call transcribe/summarize jobs are unaffected
-    # in practice (they already run multi-second AWS/LLM loops).
-    poll_delay = 5
+    # Seconds between queue polls. Reduced to 1s so post-call jobs start quickly.
+    # At ~100 calls/day this adds ~1.2 M Redis commands/day (vs 17k at 5s) —
+    # acceptable on Upstash at this scale; revisit if billing becomes a concern.
+    poll_delay = 1
+    # Cap concurrent tasks so the asyncpg pool (10 connections) and boto3 clients
+    # are never overwhelmed by a burst of simultaneous calls across orgs.
+    # Excess jobs queue in Redis and start as slots free — nothing is dropped.
+    max_jobs = 10
