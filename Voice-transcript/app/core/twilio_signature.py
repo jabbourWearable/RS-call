@@ -45,23 +45,65 @@ def verify_twilio_account(form: Mapping[str, Any]) -> None:
     raise HTTPException(status_code=403, detail="Invalid Twilio account")
 
 
+def _candidate_urls(request: Request) -> list[str]:
+    """The set of public URLs Twilio may have signed, most-likely first.
+
+    Twilio computes its signature over the EXACT public URL it called
+    (`https://api.kolligent.com/api/v1/calls/webhook?call_id=…`). Behind App
+    Runner / an ALB, TLS is terminated at the proxy and the request reaches the
+    app over plain HTTP, so `str(request.url)` reports `scheme=http` (and may
+    carry an internal host) — it no longer matches what Twilio signed, and every
+    signature fails closed (the prod 403 regression). uvicorn here runs without
+    `--proxy-headers`, so the ASGI scheme is not corrected upstream either.
+
+    We therefore validate against a few reconstructed candidates and accept if
+    ANY matches. This does NOT weaken the check: each candidate must still
+    produce a valid HMAC under our auth token, so a forged request cannot pass
+    by spoofing `X-Forwarded-Proto` or the host.
+    """
+    raw = str(request.url)
+    candidates = []
+
+    # 1. Honor the proxy's forwarded scheme (App Runner sets X-Forwarded-Proto:
+    #    https) while keeping the original Host + path + query.
+    forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip()
+    if forwarded_proto and forwarded_proto != request.url.scheme:
+        candidates.append(str(request.url.replace(scheme=forwarded_proto)))
+
+    # 2. Pin to the canonical public origin we configured Twilio to call. Our
+    #    outbound callbacks are built as f"{BASE_URL}{path}?{query}", so this
+    #    reproduces the signed URL byte-for-byte even if the proxy rewrote the
+    #    scheme AND the Host header.
+    base = (settings.BASE_URL or "").rstrip("/")
+    if base:
+        canonical = base + request.url.path
+        if request.url.query:
+            canonical += "?" + request.url.query
+        candidates.append(canonical)
+
+    # 3. The raw URL as the app saw it — covers direct (non-proxied) access and
+    #    local/dev.
+    candidates.append(raw)
+
+    # De-dupe, preserving order.
+    seen: set[str] = set()
+    return [u for u in candidates if not (u in seen or seen.add(u))]
+
+
 async def verify_twilio_signature(request: Request) -> None:
     signature = request.headers.get("X-Twilio-Signature", "")
-    # Twilio signs the full public URL + sorted POST params.
-    url = str(request.url)
     form = await request.form()
     params = {k: v for k, v in form.multi_items()}
 
     validator = RequestValidator(settings.TWILIO_AUTH_TOKEN)
-    valid = validator.validate(url, params, signature)
-
-    if valid:
+    candidates = _candidate_urls(request)
+    if any(validator.validate(url, params, signature) for url in candidates):
         return
 
     if settings.is_dev:
         logger.warning(
-            "Twilio signature mismatch — skipping in ENV=%s (url=%s, has_sig=%s)",
-            settings.ENV, url, bool(signature),
+            "Twilio signature mismatch — skipping in ENV=%s (urls=%s, has_sig=%s)",
+            settings.ENV, candidates, bool(signature),
         )
         return
 
