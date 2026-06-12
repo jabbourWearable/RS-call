@@ -25,6 +25,7 @@ from app.integrations import redis_client
 from app.core import cache as cache_helper
 from app.models.base import User, Call, InboundCallNotification, UnknownInbound
 
+import asyncio
 import logging
 
 logger = logging.getLogger(__name__)
@@ -732,7 +733,11 @@ async def hangup_call(
     call_id_hex = str(call_id).replace('-', '')
     prefix = "roll_" if getattr(call, "is_roll", False) else "manual_"
     conf_name = f"{prefix}{call_id_hex}"
-    try:
+
+    # Twilio's REST client is synchronous; running its network round-trips
+    # directly here would block the whole event loop. Do all teardown in a
+    # worker thread instead.
+    def _terminate_conference_legs() -> None:
         conferences = twilio.client.conferences.list(friendly_name=conf_name, status="in-progress")
         for conf in conferences:
             for participant in twilio.client.conferences(conf.sid).participants.list():
@@ -740,13 +745,18 @@ async def hangup_call(
                     status="completed"
                 )
             print(f"✅ Conference {conf_name} terminated")
+
+    try:
+        await asyncio.to_thread(_terminate_conference_legs)
     except Exception as e:
         print(f"⚠️ Conference terminate error: {e}")
 
     # Also cancel the call directly by SID as a fallback
     if call.twilio_sid:
         try:
-            twilio.client.calls(call.twilio_sid).update(status="completed")
+            await asyncio.to_thread(
+                lambda: twilio.client.calls(call.twilio_sid).update(status="completed")
+            )
         except Exception as e:
             print(f"⚠️ Direct call terminate error: {e}")
 

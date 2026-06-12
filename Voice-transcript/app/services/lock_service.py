@@ -12,6 +12,13 @@ Phase 1's ``app.integrations.redis_client``:
   process whose lease expired from accidentally releasing a lock now held by
   another process. Returns ``True`` on actual deletion, ``False`` otherwise.
 
+* :func:`extend` — Lua-script compare-and-extend. The lease is renewed (via
+  ``EXPIRE``) only if the key still holds the caller's token, so a process can
+  keep a short-lease lock alive across a slow critical section (e.g. a full
+  roll advance that fans out several Twilio REST calls) without ever extending
+  a lock it has already lost. Returns ``True`` if the lease was renewed,
+  ``False`` otherwise (expired, owned by someone else, or :class:`RedisError`).
+
 Both functions are fail-soft on :class:`RedisError`: the caller decides what
 to do based on ``settings.WORKERS`` (single-process callers may proceed
 without the lock; multi-process callers must auto-pause the affected roll).
@@ -36,6 +43,17 @@ logger = logging.getLogger("app.lock")
 _RELEASE_LUA = """
 if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("DEL", KEYS[1])
+else
+  return 0
+end
+"""
+
+# Compare-and-extend Lua script (loaded once at module import).
+# Atomic inside Redis — the GET/EXPIRE pair cannot interleave with another
+# process's acquire, so we never renew a lease we no longer own.
+_EXTEND_LUA = """
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("EXPIRE", KEYS[1], ARGV[2])
 else
   return 0
 end
@@ -104,3 +122,37 @@ async def release(key: str, token: str) -> bool:
         # operationally interesting but not an error.
         logger.info("lock_event=release_skipped key=%s reason=not_owner_or_expired", key)
     return released
+
+
+async def extend(key: str, token: str, lease_seconds: int = 10) -> bool:
+    """Renew the lease on a lock IF the caller still owns it.
+
+    Uses a Lua script for atomic compare-and-extend: the TTL is reset to
+    ``lease_seconds`` only if the key's current value still equals the supplied
+    token. This lets a holder keep a deliberately short lease alive across a
+    slow critical section (so a crashed holder is still reclaimable within one
+    lease) while guaranteeing we never extend a lock that has already expired
+    and been re-acquired by another process.
+
+    Returns ``True`` if the lease was renewed, ``False`` otherwise (the lease
+    already expired, another process owns the key, or a :class:`RedisError`
+    occurred). Fail-soft like :func:`acquire`/:func:`release`: a renewal failure
+    never raises — the caller's heartbeat decides what to do.
+    """
+    redis = redis_client.redis
+    if redis is None:
+        logger.warning("lock_event=error key=%s error=client_none", key)
+        return False
+
+    try:
+        result = await redis.eval(_EXTEND_LUA, 1, key, token, lease_seconds)
+    except RedisError as exc:
+        logger.warning("lock_event=error key=%s error=extend:%r", key, exc)
+        return False
+
+    extended = bool(result)
+    if extended:
+        logger.info("lock_event=extended key=%s lease=%d", key, lease_seconds)
+    else:
+        logger.warning("lock_event=extend_failed key=%s reason=not_owner_or_expired", key)
+    return extended

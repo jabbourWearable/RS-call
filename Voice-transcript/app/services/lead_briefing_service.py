@@ -10,6 +10,7 @@ call summaries — that is a separate, future feature (spec FR-021).
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime
@@ -252,7 +253,11 @@ async def create_or_regenerate_briefing(
     # stronger reasoning, and this is a manual, non-real-time action.
     client = llm_client or LLMClient(model="quality")
     try:
-        raw = client.complete(
+        # The Groq SDK is synchronous; this runs inside an async request
+        # handler, so offload it to a worker thread to avoid blocking the
+        # event loop for the full LLM round-trip.
+        raw = await asyncio.to_thread(
+            client.complete,
             system_prompt=effective_prompt,
             user_prompt=user_prompt,
             temperature=0.3,

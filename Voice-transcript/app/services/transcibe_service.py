@@ -25,10 +25,12 @@ class TranscribeService:
 
         try:
             print(f"Uploading {local_path} to S3...")
-            s3_uri = self.s3.upload_local_file(local_path, s3_key)
+            # boto3 S3/Transcribe are synchronous and block the event loop;
+            # offload to a worker thread so other async work keeps running.
+            s3_uri = await asyncio.to_thread(self.s3.upload_local_file, local_path, s3_key)
 
             print(f"Starting AWS Transcribe job: {job_name}")
-            self.transcribe.start_job(job_name, s3_uri)
+            await asyncio.to_thread(self.transcribe.start_job, job_name, s3_uri)
 
             return {
                 "status": "success",
@@ -50,7 +52,8 @@ class TranscribeService:
     # ── GET TRANSCRIPT RESULT ─────────────────────────────────────────────────
 
     async def get_transcript_result(self, job_name: str):
-        job_info = self.transcribe.get_job_result(job_name)
+        # boto3 get_transcription_job is synchronous — run it off the loop.
+        job_info = await asyncio.to_thread(self.transcribe.get_job_result, job_name)
         if job_info["status"] == "COMPLETED":
             text = await self.transcribe.download_transcript_with_speakers(job_info["url"])
             return {"status": "COMPLETED", "transcript": text}
@@ -85,7 +88,9 @@ class TranscribeService:
         # ── Poll AWS until job completes ──────────────────────────
         for attempt in range(1, max_attempts + 1):
             try:
-                job_info = transcribe_client.get_job_result(job_name)
+                # boto3 get_transcription_job is synchronous; offload so this
+                # poll loop never blocks the worker's event loop.
+                job_info = await asyncio.to_thread(transcribe_client.get_job_result, job_name)
                 aws_status = job_info.get("status")
                 print(f"🔄 Attempt {attempt}/{max_attempts} — AWS status: {aws_status}")
 

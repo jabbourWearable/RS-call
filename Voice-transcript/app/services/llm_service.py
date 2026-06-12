@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from typing import Any, Optional
@@ -71,7 +72,12 @@ class LLMService:
         )
 
         try:
-            raw, input_tokens, output_tokens = self.client.complete_with_usage(
+            # The Groq SDK is synchronous and would block the event loop for the
+            # entire round-trip. In the arq worker (single loop, max_jobs=10) one
+            # blocking call freezes the other 9 jobs and defeats the _groq_sem
+            # concurrency cap — so run it in a worker thread.
+            raw, input_tokens, output_tokens = await asyncio.to_thread(
+                self.client.complete_with_usage,
                 system_prompt=self.SYSTEM_PROMPT,
                 user_prompt=user_prompt,
                 temperature=0.2,

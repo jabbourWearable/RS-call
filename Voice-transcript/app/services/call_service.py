@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from uuid import UUID
+import asyncio
 import re
 import httpx
 from fastapi import HTTPException
@@ -45,6 +46,13 @@ _TWILIO_RECORDING_URL_PREFIX = "https://api.twilio.com/"
 # the SID is used as a /tmp filename (or persisted) means it can never smuggle a
 # "/", a ".." segment, or an absolute path into the file write (path traversal).
 _RECORDING_SID_RE = re.compile(r"^RE[0-9a-fA-F]{32}$")
+
+
+def _write_file(path: str, content: bytes) -> None:
+    """Blocking file write, isolated so callers can run it via
+    ``asyncio.to_thread`` and keep the event loop unblocked."""
+    with open(path, "wb") as f:
+        f.write(content)
 
 
 # =========================
@@ -153,9 +161,12 @@ class CallService:
             conf_name = f"manual_{str(call.call_id).replace('-', '')}"
             agent_identity = str(current_user.user_id)
 
-            # Leg 1: Call the agent's browser into the conference
+            # Leg 1: Call the agent's browser into the conference.
+            # Twilio's REST client is synchronous — offload to a worker thread
+            # so the network round-trip never blocks the event loop.
             print(f"📲 Calling agent browser: {agent_identity}")
-            twilio.client.calls.create(
+            await asyncio.to_thread(
+                twilio.client.calls.create,
                 to=f"client:{agent_identity}",
                 from_=from_number,
                 url=f"{settings.BASE_URL}/api/v1/calls/conference-agent?conf={conf_name}&call_id={str(call.call_id)}",
@@ -163,7 +174,8 @@ class CallService:
 
             # Leg 2: Call the lead's phone into the same conference
             print(f"📞 Calling lead: {to_number}")
-            twilio_call = twilio.client.calls.create(
+            twilio_call = await asyncio.to_thread(
+                twilio.client.calls.create,
                 to=to_number,
                 from_=from_number,
                 url=f"{settings.BASE_URL}/api/v1/calls/conference-lead?conf={conf_name}&call_id={str(call.call_id)}",
@@ -390,8 +402,9 @@ class CallService:
                 auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
             )
             if resp.status_code == 200:
-                with open(temp_path, "wb") as f:
-                    f.write(resp.content)
+                # Blocking disk write — offload so the event loop stays free
+                # while the (potentially large) MP3 is flushed to /tmp.
+                await asyncio.to_thread(_write_file, temp_path, resp.content)
             else:
                 return {"status": "failed", "reason": "MP3 download failed"}
 
@@ -461,7 +474,8 @@ class CallService:
         if analysis and analysis.transcription_status in ["queued", "processing"] and analysis.job_name:
             try:
                 t_client = TranscribeClient()
-                job_info = t_client.get_job_result(analysis.job_name)
+                # boto3 get_transcription_job is synchronous — offload it.
+                job_info = await asyncio.to_thread(t_client.get_job_result, analysis.job_name)
 
                 if job_info.get("status") == "COMPLETED":
                     data = await t_client.download_transcript_with_speakers(job_info["url"])

@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from datetime import datetime, timedelta
@@ -28,6 +29,39 @@ MIN_SAME_LEAD_COOLDOWN_SECONDS = 90
 # holder is reclaimable within a single user-perceived tick of the roll; long
 # enough to outlive a slow single iteration of _advance_roll.
 ROLL_LOCK_LEASE_SECONDS = 10
+
+# CR-4 availability fix: a full _advance_roll (conference teardown + lead pick
+# + two Twilio REST round-trips) can exceed the 10 s lease, which would let the
+# lock expire mid-advance and open a double-dial window under WORKERS>1. Instead
+# of widening the lease (which would also slow crash recovery), a heartbeat
+# renews it on this cadence for as long as the advance is in flight. Must be
+# comfortably below ROLL_LOCK_LEASE_SECONDS so a single missed beat (transient
+# RedisError) still leaves margin before the lease lapses.
+ROLL_LOCK_RENEW_SECONDS = 4
+
+
+async def _renew_roll_lock(lock_key: str, token: str) -> None:
+    """Heartbeat that keeps a held roll lock alive across a slow advance.
+
+    Runs as a background task for the lifetime of one ``_advance_roll`` body and
+    is cancelled in the caller's ``finally``. Every ``ROLL_LOCK_RENEW_SECONDS``
+    it compare-and-extends the lease back to ``ROLL_LOCK_LEASE_SECONDS`` — but
+    only while we still own the token, so it can never resurrect a lock another
+    process has taken over. Renewal failures are logged and the loop continues
+    (a transient RedisError should not permanently stop the heartbeat); a clean
+    cancellation just unwinds.
+    """
+    try:
+        while True:
+            await asyncio.sleep(ROLL_LOCK_RENEW_SECONDS)
+            extended = await lock_service.extend(
+                lock_key, token, lease_seconds=ROLL_LOCK_LEASE_SECONDS
+            )
+            if not extended:
+                logger.warning("roll_lock_renew_failed key=%s", lock_key)
+    except asyncio.CancelledError:
+        raise
+
 
 # In-memory map of (org_id, campaign_id) → monotonic timestamp of the most
 # recent lock-acquire failure that was attributable to RedisError (NOT to
@@ -438,6 +472,13 @@ class RollService:
                 org_id, campaign_id,
             )
 
+        # Keep the lease alive for the whole advance. Without this, a slow body
+        # (several Twilio round-trips) could outlive the 10 s lease and let a
+        # second worker pick the same lead → double dial. The heartbeat only
+        # runs when we actually hold the lock (token is not None).
+        heartbeat = None
+        if token is not None:
+            heartbeat = asyncio.create_task(_renew_roll_lock(lock_key, token))
         try:
             await RollService._advance_roll_body(
                 db=db,
@@ -448,6 +489,12 @@ class RollService:
                 settings_obj=settings_obj,
             )
         finally:
+            if heartbeat is not None:
+                heartbeat.cancel()
+                try:
+                    await heartbeat
+                except asyncio.CancelledError:
+                    pass
             if token is not None:
                 await lock_service.release(lock_key, token)
 
@@ -581,7 +628,11 @@ class RollService:
         terminate a brand-new conference by picking it up as "most recent".
         """
         conf_name = f"roll_{str(call_id).replace('-', '')}"
-        try:
+
+        # Twilio's REST client is synchronous; offload the whole teardown
+        # (list + per-participant delete) to a worker thread so conference
+        # cleanup never blocks the event loop on network round-trips.
+        def _drop_conference_participants() -> None:
             twilio = TwilioClient()
             conferences = twilio.client.conferences.list(
                 friendly_name=conf_name, status="in-progress"
@@ -594,6 +645,9 @@ class RollService:
                         ).delete()
                     except Exception as e:
                         print(f"⚠️ Could not drop participant {participant.call_sid}: {e}")
+
+        try:
+            await asyncio.to_thread(_drop_conference_participants)
         except Exception as e:
             print(f"⚠️ Conference cleanup error for {conf_name}: {e}")
 
@@ -754,10 +808,13 @@ class RollService:
 
         twilio_client = TwilioClient()
 
+        # Twilio's REST client is synchronous; each calls.create() is a network
+        # round-trip that must not block the event loop — offload to a thread.
         if agent_identity:
             # ── Leg 1: Call agent browser ─────────────────────────
             print(f"📲 Calling agent browser: {agent_identity}")
-            twilio_client.client.calls.create(
+            await asyncio.to_thread(
+                twilio_client.client.calls.create,
                 to=f"client:{agent_identity}",
                 from_=from_number,
                 url=f"{settings.BASE_URL}/api/v1/calls/conference-agent?conf={conf_name}&call_id={str(call.call_id)}",
@@ -765,7 +822,8 @@ class RollService:
 
             # ── Leg 2: Call lead phone ────────────────────────────
             print(f"📞 Calling lead: {to_number}")
-            twilio_call = twilio_client.client.calls.create(
+            twilio_call = await asyncio.to_thread(
+                twilio_client.client.calls.create,
                 to=to_number,
                 from_=from_number,
                 url=f"{settings.BASE_URL}/api/v1/calls/conference-lead?conf={conf_name}&call_id={str(call.call_id)}",
@@ -776,7 +834,8 @@ class RollService:
             )
         else:
             # ── Fallback: no browser — just record ────────────────
-            twilio_call = twilio_client.client.calls.create(
+            twilio_call = await asyncio.to_thread(
+                twilio_client.client.calls.create,
                 to=to_number,
                 from_=from_number,
                 url=f"{settings.BASE_URL}/api/v1/calls/voice?call_id={str(call.call_id)}",
