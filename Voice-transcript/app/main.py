@@ -112,7 +112,14 @@ app.add_middleware(
 # ── Routers ───────────────────────────────────────────────────────
 app.include_router(auth.router,            prefix="/api/v1")
 app.include_router(calls.router,           prefix="/api/v1")
-app.include_router(calls_test.router,      prefix="/api/v1")
+# ── Test-only tooling router (CR-1 security hotfix) ────────────────
+# calls_test.router exposes raw call / transcription / AI endpoints — most of
+# them UNAUTHENTICATED — that can place real outbound PSTN calls and dump any
+# tenant's transcripts. It is a local development aid only and must never be
+# reachable in a deployed environment. Register it ONLY when ENV == "dev" so the
+# routes are absent from the router table / OpenAPI schema everywhere else.
+if settings.ENV == "dev":
+    app.include_router(calls_test.router,  prefix="/api/v1")
 app.include_router(campaigns.router,       prefix="/api/v1")
 app.include_router(leads.router,           prefix="/api/v1")
 app.include_router(lead_management.router, prefix="/api/v1")
