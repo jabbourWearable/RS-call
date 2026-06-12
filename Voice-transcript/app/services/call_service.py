@@ -26,6 +26,26 @@ from app.integrations import redis_client as _redis_client
 # is what billing sums. See CallService.handle_webhook for the idempotency gate.
 _FINALIZED_STATUSES = {"completed", "no_answer", "failed"}
 
+# CR-3 — recording-webhook hardening.
+#
+# The recording download below authenticates with the *master* Twilio credential,
+# and `RecordingUrl` / `RecordingSid` arrive from a callback whose contents an
+# attacker can forge or replay. Two allow-lists gate that untrusted input before
+# it is used:
+#
+# Only ever hand the master credential to Twilio's own API host. Requiring this
+# exact prefix rejects http://, a bare metadata IP like 169.254.169.254 (SSRF),
+# "https://api.twilio.com@evil.host/" (credentials in userinfo), and look-alikes
+# such as "api.twilio.com.evil.host" — in all of those the character right after
+# "api.twilio.com" is not "/", so the prefix does not match.
+_TWILIO_RECORDING_URL_PREFIX = "https://api.twilio.com/"
+
+# A Twilio Recording SID is an immutable, well-known shape: the literal prefix
+# "RE" followed by exactly 32 hex characters. Accepting only this shape before
+# the SID is used as a /tmp filename (or persisted) means it can never smuggle a
+# "/", a ".." segment, or an absolute path into the file write (path traversal).
+_RECORDING_SID_RE = re.compile(r"^RE[0-9a-fA-F]{32}$")
+
 
 # =========================
 # Utility: Phone Formatter
@@ -315,6 +335,24 @@ class CallService:
 
         if not recording_url:
             return {"status": "error", "message": "No recording URL"}
+
+        # ─── SSRF / master-credential-exfil guard (CR-3) ──────────────────────
+        # `recording_url` is attacker-controllable on a forged/replayed callback,
+        # and the download below sends the master Twilio credential. Only hand
+        # that credential to Twilio's API host — anything else (an attacker host,
+        # http://, or a metadata IP such as 169.254.169.254) is refused here,
+        # before any request is made.
+        if not recording_url.startswith(_TWILIO_RECORDING_URL_PREFIX):
+            print(f"⚠️ recording-webhook rejected non-Twilio RecordingUrl: {recording_url!r}")
+            return {"status": "ignored", "reason": "RecordingUrl is not a Twilio API URL"}
+
+        # ─── Path-traversal guard (CR-3) ──────────────────────────────────────
+        # `recording_sid` is persisted and used to build the /tmp filename below.
+        # Accept only the exact Twilio SID shape so it can never carry "/", "..",
+        # or an absolute path into the file write.
+        if not recording_sid or not _RECORDING_SID_RE.match(recording_sid):
+            print(f"⚠️ recording-webhook rejected malformed RecordingSid: {recording_sid!r}")
+            return {"status": "ignored", "reason": "Invalid RecordingSid format"}
 
         if not call_id:
             print("⚠️ Webhook received without call_id parameter.")
