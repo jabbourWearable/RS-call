@@ -6,12 +6,41 @@ local testing via Swagger, curl, or an ngrok URL whose hostname differs from
 what Twilio signed (e.g., proxied through localtunnel) is not blocked.
 """
 import logging
+from typing import Any, Mapping
+
 from fastapi import HTTPException, Request
 from twilio.request_validator import RequestValidator
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+def verify_twilio_account(form: Mapping[str, Any]) -> None:
+    """Defense-in-depth check that a webhook's `AccountSid` is *our* account.
+
+    `verify_twilio_signature` is the primary control — it cryptographically
+    proves the request came from Twilio. This secondary check rejects a callback
+    whose `AccountSid` is foreign or blank, and makes the single-Twilio-account
+    tenancy assumption explicit: every webhook this app serves belongs to
+    `settings.TWILIO_ACCOUNT_SID`, so a callback claiming any other account is
+    not legitimate even if the signature gate is relaxed for local testing.
+
+    Raises 403 in `ENV=prod` on mismatch; logs and passes otherwise so that
+    local/dev replays (which often omit `AccountSid`) stay unblocked.
+    """
+    account_sid = (form.get("AccountSid") or "").strip()
+    if account_sid and account_sid == settings.TWILIO_ACCOUNT_SID:
+        return
+
+    if settings.ENV != "prod":
+        logger.warning(
+            "Twilio AccountSid mismatch — skipping in ENV=%s (got=%r)",
+            settings.ENV, account_sid,
+        )
+        return
+
+    raise HTTPException(status_code=403, detail="Invalid Twilio account")
 
 
 async def verify_twilio_signature(request: Request) -> None:

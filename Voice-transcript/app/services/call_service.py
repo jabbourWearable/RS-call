@@ -16,7 +16,15 @@ from app.services.llm_service import LLMService
 from app.integrations.twilio_client import TwilioClient
 from app.integrations.aws_transcribe import TranscribeClient
 from app.core.config import settings
+from app.core.twilio_signature import verify_twilio_account
 from app.integrations import redis_client as _redis_client
+
+
+# Terminal call states. Once a call reaches one of these, a status callback
+# (a legitimate retry, or a replayed/forged one) must not rewrite its status or
+# re-drive roll auto-advance — both are at-most-once per call, and Call.duration
+# is what billing sums. See CallService.handle_webhook for the idempotency gate.
+_FINALIZED_STATUSES = {"completed", "no_answer", "failed"}
 
 
 # =========================
@@ -188,6 +196,10 @@ class CallService:
         db: AsyncSession,
         form_data: dict
     ) -> dict:
+        # Defense-in-depth: confirm the callback is from our Twilio account
+        # (signature verification at the route is the primary gate).
+        verify_twilio_account(form_data)
+
         call_sid = form_data.get("CallSid")
         call_status = form_data.get("CallStatus")
         call_duration = form_data.get("CallDuration", 0)
@@ -197,6 +209,16 @@ class CallService:
         if internal_call_id:
             result = await db.execute(select(Call).where(Call.call_id == UUID(internal_call_id)))
             call = result.scalars().first()
+            # The status_callback URL embeds our internal call_id, but the
+            # CallSid is set on the row at call creation. Reject a callback that
+            # pairs a known (attacker-guessable) call_id with a CallSid that
+            # belongs to a different call — no cross-call/cross-org writes.
+            if call is not None and call.twilio_sid and call_sid and call.twilio_sid != call_sid:
+                print(
+                    f"⚠️ webhook call_id/CallSid mismatch internal={internal_call_id} "
+                    f"sid={call_sid} expected={call.twilio_sid}"
+                )
+                return {"status": "ignored", "reason": "CallSid does not match call"}
 
         if not call and call_sid:
             result = await db.execute(select(Call).where(Call.twilio_sid == call_sid))
@@ -204,6 +226,18 @@ class CallService:
 
         if not call:
             return {"status": "ignored", "reason": "Call not found"}
+
+        # Idempotency / replay guard: once a call is finalized its status is
+        # locked and roll auto-advance has already fired. A replayed or forged
+        # callback must not rewrite that. We still backfill the billed duration
+        # exactly once (e.g. an agent-initiated hangup marks the call completed
+        # before Twilio reports the final CallDuration), but never overwrite a
+        # duration we already have — that closes the inflate/zero-billing vector.
+        if call.status in _FINALIZED_STATUSES:
+            if call_duration and not call.duration:
+                call.duration = int(call_duration)
+                await db.commit()
+            return {"status": "ignored", "reason": "Call already finalized", "call_id": str(call.call_id)}
 
         status_map = {
             "initiated":   "initiated",
@@ -270,10 +304,15 @@ class CallService:
         call_id: Optional[UUID] = None  # Receives UUID from router
     ) -> dict:
         print(f'--- Processing recording for call_id: {call_id}')
-        
+
+        # Defense-in-depth: confirm the callback is from our Twilio account
+        # (signature verification at the route is the primary gate).
+        verify_twilio_account(form_data)
+
         recording_url = form_data.get("RecordingUrl")
         recording_sid = form_data.get("RecordingSid")
-        
+        call_sid = form_data.get("CallSid")
+
         if not recording_url:
             return {"status": "error", "message": "No recording URL"}
 
@@ -289,6 +328,16 @@ class CallService:
         if not call:
             print(f"⚠️ Call record not found in DB for UUID: {call_id}")
             return {"status": "ignored", "reason": "Call not found"}
+
+        # Reject a known (attacker-guessable) call_id paired with a CallSid that
+        # belongs to a different call — no cross-call/cross-org attribution of a
+        # recording/transcription.
+        if call.twilio_sid and call_sid and call.twilio_sid != call_sid:
+            print(
+                f"⚠️ recording-webhook call_id/CallSid mismatch call_id={call_id} "
+                f"sid={call_sid} expected={call.twilio_sid}"
+            )
+            return {"status": "ignored", "reason": "CallSid does not match call"}
         # ──────────────────────────────────────────────────────────────────────
 
         # Save the Twilio Recording SID to our record

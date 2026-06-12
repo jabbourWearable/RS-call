@@ -20,7 +20,7 @@ from app.services.inbound_call_service import (
 from app.database import get_session
 from app.core.dependencies import get_current_user
 from app.core.config import settings
-from app.core.twilio_signature import verify_twilio_signature
+from app.core.twilio_signature import verify_twilio_signature, verify_twilio_account
 from app.integrations import redis_client
 from app.core import cache as cache_helper
 from app.models.base import User, Call, InboundCallNotification, UnknownInbound
@@ -422,15 +422,21 @@ async def inbound_status(
     return Response(content=twiml, media_type="application/xml")
 
 
-@router.post("/voice", summary="Twilio webhook — TwiML for single production calls")
+@router.post(
+    "/voice",
+    summary="Twilio webhook — TwiML for single production calls",
+    dependencies=[Depends(verify_twilio_signature)],
+)
 async def voice_handler(
     request: Request,
     call_id: Optional[UUID] = None,
     db: AsyncSession = Depends(get_session),
 ):
-    from app.models.base import User as UserModel
-
     form_data = await request.form()
+    # Defense-in-depth: confirm the callback is from our Twilio account
+    # (signature verification at the route is the primary gate).
+    verify_twilio_account(form_data)
+
     to_number = form_data.get("To")
     call_sid = form_data.get("CallSid")
 
@@ -443,9 +449,21 @@ async def voice_handler(
                 select(Call).where(Call.call_id == call_id)
             )
             existing_call = existing_result.scalars().first()
-            if existing_call and not existing_call.twilio_sid:
-                existing_call.twilio_sid = call_sid
-                await db.commit()
+            if existing_call:
+                # Bind the SID on first contact; reject a known call_id that is
+                # paired with a CallSid belonging to a different call (no
+                # cross-call/cross-org takeover via an attacker-known call_id).
+                if not existing_call.twilio_sid:
+                    existing_call.twilio_sid = call_sid
+                    await db.commit()
+                elif call_sid and existing_call.twilio_sid != call_sid:
+                    logger.warning(
+                        "voice: call_id/CallSid mismatch call_id=%s sid=%s expected=%s",
+                        call_id, call_sid, existing_call.twilio_sid,
+                    )
+                    raise HTTPException(status_code=403, detail="CallSid does not match call")
+        except HTTPException:
+            raise
         except Exception as e:
             print(f"⚠️ Could not update call record: {e}")
 
@@ -462,38 +480,26 @@ async def voice_handler(
         return Response(content=twiml, media_type="application/xml")
 
     # ── Browser test call — no call_id ────────────────────────────
+    # Only attribute to a pre-existing Call we created for this SID. We never
+    # fabricate a Call against an arbitrary user (the old `select(User).limit(1)`
+    # fallback) — a forged/unattributable callback must not mint a billable Call
+    # row under some random org/user.
     if not call_id and call_sid:
         try:
             existing_result = await db.execute(
                 select(Call).where(Call.twilio_sid == call_sid)
             )
             existing_call = existing_result.scalars().first()
-
             if existing_call:
                 call_id = existing_call.call_id
             else:
-                user_result = await db.execute(select(UserModel).limit(1))
-                user = user_result.scalars().first()
-                if user:
-                    new_call = Call(
-                        org_id=user.org_id,
-                        user_id=user.user_id,
-                        destination=to_number,
-                        twilio_sid=call_sid,
-                        direction="outbound",
-                        status="in_progress",
-                    )
-                    db.add(new_call)
-                    await db.commit()
-                    await db.refresh(new_call)
-                    call_id = new_call.call_id
-                    # New Call row → dashboard total_calls / total_calls_today
-                    # tick. No campaign_id available on this webhook-fallback path.
-                    from app.services import dashboard_service
-                    await dashboard_service.invalidate_for_org_data(user.org_id)
-                    print(f"✅ Created Call record for browser call: {call_id}")
+                logger.warning(
+                    "voice: no Call for CallSid=%s and no call_id — emitting TwiML "
+                    "without creating an attributed Call row",
+                    call_sid,
+                )
         except Exception as e:
-            print(f"⚠️ Could not create Call record: {type(e).__name__}: {e}")
+            print(f"⚠️ Could not look up Call record: {type(e).__name__}: {e}")
 
     if call_id:
         recording_callback = f"{settings.BASE_URL}/api/v1/calls/recording-webhook?call_id={call_id}"
@@ -524,7 +530,11 @@ async def voice_handler(
     return Response(content=twiml, media_type="application/xml")
 
 
-@router.post("/conference-agent", summary="Twilio webhook — Agent leg joins conference")
+@router.post(
+    "/conference-agent",
+    summary="Twilio webhook — Agent leg joins conference",
+    dependencies=[Depends(verify_twilio_signature)],
+)
 async def conference_agent(
     request: Request,
     conf: Optional[str] = None,
@@ -536,6 +546,10 @@ async def conference_agent(
     startConferenceOnEnter=true → conference starts when agent joins.
     endConferenceOnExit=true → conference ends when agent leaves.
     """
+    # Defense-in-depth: confirm the callback is from our Twilio account
+    # (signature verification at the route is the primary gate).
+    verify_twilio_account(await request.form())
+
     print(f"🎙 Agent joining conference: {conf}")
 
     twiml = f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -556,7 +570,11 @@ async def conference_agent(
     return Response(content=twiml, media_type="application/xml")
 
 
-@router.post("/conference-lead", summary="Twilio webhook — Lead leg joins conference")
+@router.post(
+    "/conference-lead",
+    summary="Twilio webhook — Lead leg joins conference",
+    dependencies=[Depends(verify_twilio_signature)],
+)
 async def conference_lead(
     request: Request,
     conf: Optional[str] = None,
@@ -570,6 +588,10 @@ async def conference_lead(
     endConferenceOnExit=true → conference ends when lead hangs up.
     """
     form_data = await request.form()
+    # Defense-in-depth: confirm the callback is from our Twilio account
+    # (signature verification at the route is the primary gate).
+    verify_twilio_account(form_data)
+
     call_sid = form_data.get("CallSid")
 
     print(f"📞 Lead joining conference: {conf}, CallSid={call_sid}")
@@ -579,9 +601,20 @@ async def conference_lead(
         try:
             result = await db.execute(select(Call).where(Call.call_id == call_id))
             existing_call = result.scalars().first()
-            if existing_call and not existing_call.twilio_sid:
-                existing_call.twilio_sid = call_sid
-                await db.commit()
+            if existing_call:
+                # Bind the SID on first contact; reject a known call_id paired
+                # with a CallSid that belongs to a different call.
+                if not existing_call.twilio_sid:
+                    existing_call.twilio_sid = call_sid
+                    await db.commit()
+                elif existing_call.twilio_sid != call_sid:
+                    logger.warning(
+                        "conference-lead: call_id/CallSid mismatch call_id=%s sid=%s expected=%s",
+                        call_id, call_sid, existing_call.twilio_sid,
+                    )
+                    raise HTTPException(status_code=403, detail="CallSid does not match call")
+        except HTTPException:
+            raise
         except Exception as e:
             print(f"⚠️ Could not update call: {e}")
 
@@ -600,7 +633,11 @@ async def conference_lead(
     return Response(content=twiml, media_type="application/xml")
 
 
-@router.post("/webhook", summary="Twilio webhook — updates call status in DB")
+@router.post(
+    "/webhook",
+    summary="Twilio webhook — updates call status in DB",
+    dependencies=[Depends(verify_twilio_signature)],
+)
 async def call_webhook(
     request: Request,
     call_id: Optional[UUID] = None,
@@ -612,7 +649,11 @@ async def call_webhook(
     return await CallService.handle_webhook(db=db, form_data=form_data)
 
 
-@router.post("/recording-webhook", summary="Twilio webhook — downloads MP3, triggers transcription")
+@router.post(
+    "/recording-webhook",
+    summary="Twilio webhook — downloads MP3, triggers transcription",
+    dependencies=[Depends(verify_twilio_signature)],
+)
 async def recording_webhook(
     request: Request,
     background_tasks: BackgroundTasks,          # ← add this
