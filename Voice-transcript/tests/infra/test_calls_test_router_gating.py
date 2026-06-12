@@ -53,11 +53,12 @@ def restore_app_modules():
     importlib.reload(main_module)
 
 
-@pytest.mark.parametrize("env_value", ["prod", "PROD", ""])
+@pytest.mark.parametrize("env_value", ["prod", "PROD", "", "test", "TEST"])
 def test_router_absent_outside_dev(restore_app_modules, env_value):
-    # "" (and any unset ENV) normalises to the safe default "prod"; none mount it.
+    # Only an explicit "dev" mounts the router. "" → safe default prod; "test"
+    # (CI) is fail-closed. The security invariant is `not is_dev`, so assert that.
     _reload_with_env(env_value)
-    assert config_module.settings.is_prod is True
+    assert config_module.settings.is_dev is False
     leaked = {p for p in _app_paths() if p.startswith(TEST_ROUTER_PREFIX)}
     assert not leaked, f"calls_test routes leaked with ENV={env_value!r}: {sorted(leaked)}"
 

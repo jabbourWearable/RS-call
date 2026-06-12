@@ -60,6 +60,7 @@ def test_empty_string_falls_back_to_prod():
 @pytest.mark.parametrize("raw,expected", [
     ("dev", "dev"), ("DEV", "dev"), ("  dev ", "dev"), ("Dev", "dev"),
     ("prod", "prod"), ("PROD", "prod"), (" prod", "prod"),
+    ("test", "test"), ("TEST", "test"), ("  test ", "test"),
 ])
 def test_normalizes_case_and_whitespace(raw, expected):
     s = _settings(ENV=raw)
@@ -68,8 +69,17 @@ def test_normalizes_case_and_whitespace(raw, expected):
     assert s.is_prod == (expected == "prod")
 
 
+def test_test_env_is_valid_and_fail_closed():
+    # CI runs under ENV=test; it must be accepted but stay fail-closed — it must
+    # NOT open dev-only surfaces (is_dev False) and is not production (is_prod False).
+    s = _settings(ENV="test")
+    assert s.ENV == "test"
+    assert s.is_dev is False
+    assert s.is_prod is False
+
+
 @pytest.mark.parametrize("bad", [
-    "staging", "production", "development", "test", "prd", "qa", "true", "1", "local",
+    "staging", "production", "development", "prd", "qa", "true", "1", "local",
 ])
 def test_unknown_value_is_rejected_at_construction(bad):
     with pytest.raises(ValidationError):

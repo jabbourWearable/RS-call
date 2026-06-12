@@ -31,14 +31,16 @@ class Settings(BaseSettings):
     # LLM
     GROQ_API_KEY: str = ""
 
-    # Runtime environment — exactly "dev" or "prod". Controls Twilio signature/
-    # account enforcement and the registration of the dev-only calls_test router.
+    # Runtime environment — exactly "dev", "prod", or "test" (test = CI only).
+    # Controls Twilio signature/account enforcement and the registration of the
+    # dev-only calls_test router.
     #
     # Defaults to the SAFE value ("prod") so an unset or empty ENV fails CLOSED:
     # dev-only surfaces stay unregistered and Twilio webhook verification stays
-    # enforced unless the operator *explicitly* opts into "dev". Any other value
-    # (a typo, "staging", "production", …) is rejected at startup rather than
-    # silently disabling a security control. Read intent via `is_dev`/`is_prod`.
+    # enforced unless the operator *explicitly* opts into "dev". "test" is also
+    # fail-closed (treated like prod for those controls; see is_dev). Any other
+    # value (a typo, "staging", "production", …) is rejected at startup rather
+    # than silently disabling a security control. Read intent via `is_dev`/`is_prod`.
     ENV: str = "prod"
 
     # Subscription plans (feature 032-subscription-plan-tiers).
@@ -81,7 +83,7 @@ class Settings(BaseSettings):
     @field_validator("ENV", mode="before")
     @classmethod
     def _normalize_env(cls, v: object) -> str:
-        """Force ENV to exactly "dev" or "prod".
+        """Force ENV to exactly "dev", "prod", or "test" (test = CI only).
 
         Unset / empty → "prod" (safe default, fail closed). Any other value is
         rejected so a misconfigured deploy refuses to start instead of silently
@@ -90,21 +92,30 @@ class Settings(BaseSettings):
         if v is None or str(v).strip() == "":
             return "prod"
         normalized = str(v).strip().lower()
-        if normalized not in {"dev", "prod"}:
+        if normalized not in {"dev", "prod", "test"}:
             raise ValueError(
-                f"ENV must be 'dev' or 'prod' (got {v!r}); refusing to start to "
-                "avoid an ambiguous environment that could disable security controls."
+                f"ENV must be 'dev', 'prod', or 'test' (got {v!r}); refusing to start "
+                "to avoid an ambiguous environment that could disable security controls."
             )
         return normalized
 
     @property
     def is_dev(self) -> bool:
-        """True only when explicitly running in development (ENV == 'dev')."""
+        """True ONLY in development (ENV == 'dev').
+
+        This is the security-relevant accessor: it is the *only* condition that
+        opens dev-only surfaces (the calls_test router) and relaxes Twilio
+        webhook verification. 'prod' and 'test' both return False (fail closed).
+        """
         return self.ENV == "dev"
 
     @property
     def is_prod(self) -> bool:
-        """True for production — the default whenever ENV is unset or empty."""
+        """True only for production (the default when ENV is unset/empty).
+
+        Note: 'test' is neither is_dev nor is_prod — it is fail-closed for the
+        security controls (which key off `is_dev`) without claiming to be prod.
+        """
         return self.ENV == "prod"
 
     class Config:
