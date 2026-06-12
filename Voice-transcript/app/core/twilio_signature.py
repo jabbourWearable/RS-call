@@ -26,14 +26,15 @@ def verify_twilio_account(form: Mapping[str, Any]) -> None:
     `settings.TWILIO_ACCOUNT_SID`, so a callback claiming any other account is
     not legitimate even if the signature gate is relaxed for local testing.
 
-    Raises 403 in `ENV=prod` on mismatch; logs and passes otherwise so that
-    local/dev replays (which often omit `AccountSid`) stay unblocked.
+    Raises 403 on mismatch unless `ENV=dev` (the only non-prod value), where it
+    logs and passes so local/dev replays (which often omit `AccountSid`) stay
+    unblocked. ENV defaults to prod, so an unset/misconfigured deploy enforces.
     """
     account_sid = (form.get("AccountSid") or "").strip()
     if account_sid and account_sid == settings.TWILIO_ACCOUNT_SID:
         return
 
-    if settings.ENV != "prod":
+    if settings.is_dev:
         logger.warning(
             "Twilio AccountSid mismatch — skipping in ENV=%s (got=%r)",
             settings.ENV, account_sid,
@@ -56,7 +57,7 @@ async def verify_twilio_signature(request: Request) -> None:
     if valid:
         return
 
-    if settings.ENV != "prod":
+    if settings.is_dev:
         logger.warning(
             "Twilio signature mismatch — skipping in ENV=%s (url=%s, has_sig=%s)",
             settings.ENV, url, bool(signature),

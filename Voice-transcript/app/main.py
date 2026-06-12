@@ -116,9 +116,11 @@ app.include_router(calls.router,           prefix="/api/v1")
 # calls_test.router exposes raw call / transcription / AI endpoints — most of
 # them UNAUTHENTICATED — that can place real outbound PSTN calls and dump any
 # tenant's transcripts. It is a local development aid only and must never be
-# reachable in a deployed environment. Register it ONLY when ENV == "dev" so the
+# reachable in a deployed environment. Register it ONLY in development so the
 # routes are absent from the router table / OpenAPI schema everywhere else.
-if settings.ENV == "dev":
+# `is_dev` is true only when ENV is explicitly "dev"; an unset/empty/unknown ENV
+# resolves to prod (see app/core/config.py), so this fails closed.
+if settings.is_dev:
     app.include_router(calls_test.router,  prefix="/api/v1")
 app.include_router(campaigns.router,       prefix="/api/v1")
 app.include_router(leads.router,           prefix="/api/v1")
